@@ -1,0 +1,113 @@
+import { Container, Sprite, Texture } from "pixi.js";
+import { drawCritter, lookKey, SIZE, type CritterLook, type Expression } from "./critter";
+import { artTexture } from "./pixel";
+import { ease, tween } from "./tween";
+
+const cache = new Map<string, Texture>();
+
+/** Cached texture for a critter look + expression. */
+export function critterTexture(look: CritterLook, expression: Expression = "normal"): Texture {
+  const key = lookKey(look, expression);
+  let tex = cache.get(key);
+  if (!tex) {
+    tex = artTexture(drawCritter(look, expression));
+    cache.set(key, tex);
+  }
+  return tex;
+}
+
+/**
+ * A critter on screen with simple life: idle blinking, a gentle breathing
+ * squash, and helpers for reactions. Anchored at the centre; `pixel` is the
+ * size of one art pixel in design units (48 art px × 6 = 288).
+ */
+export class CritterSprite extends Container {
+  readonly sprite: Sprite;
+  private expression: Expression = "normal";
+  private override: { expr: Expression; until: number } | null = null;
+  private time = Math.random() * 10;
+  private nextBlink = 2 + Math.random() * 3;
+  private bouncing = false;
+
+  constructor(
+    private look: CritterLook,
+    readonly pixel = 6,
+  ) {
+    super();
+    this.sprite = new Sprite(critterTexture(look));
+    this.sprite.anchor.set(0.5, 0.5);
+    this.sprite.scale.set(pixel);
+    this.addChild(this.sprite);
+  }
+
+  get size(): number {
+    return SIZE * this.pixel;
+  }
+
+  setLook(look: CritterLook) {
+    this.look = look;
+    this.refresh();
+  }
+
+  getLook(): CritterLook {
+    return this.look;
+  }
+
+  /** Show an expression for `ms` milliseconds (or until changed if ms is 0). */
+  react(expr: Expression, ms = 600) {
+    this.override = { expr, until: ms ? this.time + ms / 1000 : Infinity };
+    this.refresh();
+  }
+
+  /** Back to the normal face. */
+  calm() {
+    this.override = null;
+    this.refresh();
+  }
+
+  /** Happy hop. */
+  async hop(height = 30): Promise<void> {
+    if (this.bouncing) return;
+    this.bouncing = true;
+    await tween(
+      360,
+      (t) => {
+        this.sprite.y = -Math.sin(t * Math.PI) * height;
+        const squash = 1 + Math.sin(t * Math.PI * 2) * 0.06;
+        this.sprite.scale.set(this.pixel / squash, this.pixel * squash);
+      },
+      ease.linear,
+      this,
+    );
+    this.sprite.y = 0;
+    this.bouncing = false;
+  }
+
+  /** Call every frame with seconds elapsed. */
+  update(dt: number) {
+    this.time += dt;
+    if (this.override && this.time > this.override.until) {
+      this.override = null;
+      this.refresh();
+    }
+    if (!this.override) {
+      this.nextBlink -= dt;
+      const blinking = this.nextBlink < 0.14;
+      const want: Expression = blinking ? "blink" : "normal";
+      if (this.nextBlink < 0) this.nextBlink = 2 + Math.random() * 3.5;
+      if (want !== this.expression) {
+        this.expression = want;
+        this.sprite.texture = critterTexture(this.look, want);
+      }
+    }
+    if (!this.bouncing) {
+      const b = Math.sin(this.time * 2.2) * 0.025;
+      this.sprite.scale.set(this.pixel * (1 + b), this.pixel * (1 - b));
+    }
+  }
+
+  private refresh() {
+    this.expression = this.override?.expr ?? "normal";
+    this.sprite.texture = critterTexture(this.look, this.expression);
+  }
+}

@@ -1,0 +1,110 @@
+/** Registry of games shown on the overview page. Add an entry when adding a folder under games/. */
+import { bubbleIcon } from "../games/bubble-pop/art";
+import { critters } from "../games/critter-match/art";
+import { drawEgg, eggFor } from "../games/egg-hatchery/art";
+import { drawCritter } from "./shared/critter";
+import { drawSpaIcon } from "../games/critter-spa/art";
+import { drawHouseIcon } from "../games/doll-house/art";
+import type { Localized } from "./shared/i18n";
+import type { PixelColors } from "./shared/pixel-canvas";
+import { palette } from "./shared/theme";
+
+export interface GameInfo {
+  /** Folder name under games/. */
+  id: string;
+  title: Localized;
+  description: Localized;
+  /** Card icon: a pixel-art text grid, or a function drawing a canvas (hi-res procedural art). */
+  icon: readonly string[] | (() => HTMLCanvasElement);
+  iconColors?: PixelColors;
+  /** Card background colour. */
+  color: number;
+  /** Shown as a wide card above the others (the Doll House hub). */
+  featured?: boolean;
+  /** Label for the best-score badge. Defaults to the shared "BEST". */
+  bestLabel?: Localized;
+}
+
+/** Shown in this order on the overview: the Doll House hub first, then the games it links to. */
+export const games: GameInfo[] = [
+  {
+    id: "doll-house",
+    title: { en: "Doll House", sv: "Dockskåpet" },
+    description: {
+      en: "Your critters' home! Move them around and visit the spa.",
+      sv: "Djurens hem! Flytta runt dem och hälsa på i spat.",
+    },
+    icon: () => drawHouseIcon().toCanvas(),
+    color: palette.sky,
+    featured: true,
+  },
+  {
+    id: "egg-hatchery",
+    title: { en: "Egg Hatchery", sv: "Äggkläckeriet" },
+    description: {
+      en: "Keep an egg warm and see who hatches!",
+      sv: "Håll ägget varmt och se vem som kläcks!",
+    },
+    icon: () => drawEgg({ ...eggFor(palette.pink), pattern: "hearts" }, 1).toCanvas(),
+    color: palette.lemon,
+  },
+  {
+    id: "face-maker",
+    title: { en: "Face Maker", sv: "Ansiktsfabriken" },
+    description: {
+      en: "Make your own critter: ears, eyes, colours and hats!",
+      sv: "Gör ditt eget djur: öron, ögon, färger och hattar!",
+    },
+    icon: () =>
+      drawCritter({
+        species: "bunny",
+        color: palette.lavender,
+        eyes: "star",
+        mouth: "open",
+        cheeks: true,
+        accessory: "crown",
+        pattern: "none",
+      }).toCanvas(),
+    color: palette.pink,
+  },
+  {
+    id: "critter-spa",
+    title: { en: "Critter Spa", sv: "Djurspa" },
+    description: {
+      en: "Wash, dry, brush and feed your critters!",
+      sv: "Tvätta, torka, borsta och mata dina djur!",
+    },
+    icon: () =>
+      drawSpaIcon({
+        species: "bunny",
+        color: palette.pink,
+        eyes: "happy",
+        mouth: "open",
+        cheeks: true,
+        accessory: "none",
+        pattern: "none",
+      }),
+    color: palette.mint,
+  },
+  {
+    id: "critter-match",
+    title: { en: "Critter Match", sv: "Djurmemory" },
+    description: {
+      en: "Flip the cards and find the critter pairs! 1 or 2 players.",
+      sv: "Vänd korten och hitta djurparen! 1 eller 2 spelare.",
+    },
+    icon: () => drawCritter(critters[0].look).toCanvas(),
+    color: palette.lavender,
+    bestLabel: { en: "FEWEST MOVES", sv: "MINST DRAG" },
+  },
+  {
+    id: "bubble-pop",
+    title: { en: "Bubble Pop", sv: "Bubbelpop" },
+    description: {
+      en: "Tap the bubbles before they float away!",
+      sv: "Tryck på bubblorna innan de flyger iväg!",
+    },
+    icon: bubbleIcon,
+    color: palette.sky,
+  },
+];

@@ -1,0 +1,77 @@
+# Mini Games
+
+A collection of small touch-friendly browser games in TypeScript + [PixiJS](https://pixijs.com), with a shared kawaii-retro look. Static frontend only, built with Vite. Tasks run with [just](https://github.com/casey/just).
+
+## Run
+
+```sh
+just dev       # dev server, also reachable on your local network (installs deps if needed)
+just build     # typecheck + static build into dist/
+just preview   # build, then serve dist/ on the network
+just           # list all recipes
+```
+
+### Playing on a tablet
+
+`just dev` listens on all interfaces. Vite prints a `Network:` URL such as `http://192.168.x.y:5173/`; open that on any device on the same Wi-Fi. If it doesn't load, allow port 5173 through the firewall (e.g. `sudo ufw allow 5173/tcp`).
+
+On iPad/Android, "Add to Home Screen" gives a full-screen launcher.
+
+## Layout
+
+```
+index.html              overview page (lists games)
+src/overview/           overview page script + styles
+src/games.ts            game registry shown on the overview
+src/shared/             modules shared by all games
+games/<id>/index.html   one page per game (auto-discovered by vite.config.ts)
+games/<id>/main.ts      the game
+games/<id>/art.ts       pixel art for the game
+```
+
+### Shared modules (`@shared/*`)
+
+| Module            | What it does                                                                 |
+| ----------------- | ---------------------------------------------------------------------------- |
+| `app.ts`          | `createGame()` – Pixi app with a fixed design resolution scaled to fit; `view` gives the full visible area for edge-to-edge backgrounds |
+| `theme.ts`        | Pastel palette, pixel font (self-hosted, works offline)                      |
+| `pixel.ts`        | `artTexture()` – crisp Pixi texture from `PixelArt`                         |
+| `pixel-canvas.ts` | Text-grid pixel art for DOM pages (overview flags)                           |
+| `pixel-draw.ts`   | `PixelArt` – procedural pixel art (ellipses, polygons, lines, auto ink outline, shading helpers); use this for new, higher-resolution art |
+| `critter.ts`      | Parametric 48×48 kawaii critters (`CritterLook`: species, colour, eyes, mouth, cheeks, accessory, pattern, shiny) + expressions, `randomLook`, `randomName` |
+| `critter-sprite.ts` | `CritterSprite` (blinks, breathes, hops, reacts) and cached `critterTexture` |
+| `effects.ts`      | Shared juice: `floatHearts`, `sparkleBurst`, `pixelBurst`, `confettiRain`, heart/sparkle art |
+| `collection.ts`   | The player's critters, shared by all games (hatched, made, cared for)       |
+| `nav.ts`          | Links between games: `gameHref(id, { critter, from })`, `?critter=`, back button returns to the calling game |
+| `voice.ts`        | Critter voices: `sayName(look, name)` – a babble chirp plus the tablet's text-to-speech in the critter's own pitch; `babble(look)` |
+| `drag.ts`         | `draggable()` one-finger dragging in design coordinates                      |
+| `i18n.ts`         | `strings({ en, sv })`, shared `common` strings, language persisted from the overview switch |
+| `ui.ts`           | `label()`, `panel()`, `button()`, `IconButton`, `messageCard()`, `toast()` in the retro style |
+| `chrome.ts`       | Back-to-overview button                                                      |
+| `tween.ts`        | Promise-based tweens with easings; pass an `owner` to stop when it's destroyed |
+| `sound.ts`        | Synthesised blips via Web Audio (auto-unlocked on first touch)               |
+| `storage.ts`      | Safe localStorage + best scores (`lowerIsBetter` for moves/time)             |
+| `random.ts`, `math.ts` | Small helpers                                                           |
+| `base.css`        | Full-screen, no-scroll, no-zoom page styles for game pages                   |
+
+## Games
+
+- **Bubble Pop** – tap the rising bubbles before they float away; 3 hearts.
+- **Critter Match** – flip cards to find 8 pairs of pixel critters; 1 player (fewest moves) or 2 players taking turns.
+- **Egg Hatchery** – pick an egg, tap and rub it warm until it cracks; the critter that hatches joins your album.
+- **Face Maker** – build a critter from parts with picture-only choices and save it to the collection.
+- **Critter Spa** – soap, shower, towel, brush and feed a critter from the collection.
+- **Doll House** – the collection's home: six rooms on three floors (bedroom, nursery, living room, kitchen, playroom, bathroom); tap a room to zoom in, arrows walk between rooms. Drag critters onto the bed, sofa, slide or into the tub; day/night, lamps, radio dance, fridge and stove. The tub opens the Spa, the mirror opens Face Maker (editing that critter), the nest opens Egg Hatchery, and Back returns to the house.
+
+## Art style
+
+Kawaii retro: pastel palette with a dark plum ink outline, chunky pixel panels with hard drop shadows, the *VT323* pixel font (readable for kids: clear digits and å ä ö), and characters with little faces and blush cheeks. All game art is drawn procedurally with `PixelArt` at roughly 24–48 px and shown at 2.5–7 design units per pixel (see `src/shared/critter.ts`, `games/*/art.ts`). Small hand-placed details use `PixelArt.grid()`. Use the shared effects (`floatHearts`, `sparkleBurst`, `pixelBurst`, `confettiRain`) so celebrations look the same everywhere.
+
+All text goes through `strings({ en, sv })`: the players are kids who read Swedish better than English, so keep words few and short.
+
+## Adding a game
+
+1. Copy a game folder (e.g. `games/egg-hatchery/`) to `games/<id>/` and change `main.ts`/`art.ts`.
+2. Add an entry to `src/games.ts` (titles and descriptions in English and Swedish).
+
+The build picks up the new page automatically.

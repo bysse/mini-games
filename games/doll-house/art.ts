@@ -1,0 +1,437 @@
+/**
+ * Procedural pixel art for the Doll House. The house is one big PixelArt
+ * (drawn at A design units per pixel); furniture are separate sprites so they
+ * can be tapped. Window panes are left transparent so the day/night sky shows
+ * through.
+ */
+import { dark, light, mix, onlyOn, PixelArt } from "@shared/pixel-draw";
+import { palette } from "@shared/theme";
+
+const ink = palette.ink;
+const white = 0xffffff;
+const wood = 0xd9a873;
+const roofColor = 0xe0628f;
+
+/** Design units per house pixel, and where the house sits in the 1024×768 design. */
+export const A = 3.4;
+export const HOUSE_W = 200;
+export const HOUSE_H = 214;
+export const HOUSE_X = Math.round((1024 - HOUSE_W * A) / 2);
+export const HOUSE_Y = 22;
+/** Furniture and critter pixel sizes, relative to the house pixel. */
+export const F = A * 0.8;
+export const C = A * 0.56;
+
+export interface RoomRect {
+  /** Art-pixel rectangle of the room interior. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Three floors, two rooms each: index = floor * 2 + column. */
+export const ROOM_NAMES = ["bedroom", "nursery", "living", "kitchen", "playroom", "bathroom"] as const;
+export const ROOMS: RoomRect[] = [0, 1, 2].flatMap((floor) =>
+  [12, 103].map((x) => ({ x, y: 42 + floor * 58, w: 86, h: 52 })),
+);
+
+/** Room rectangle in design (world) units. */
+export const roomDesign = (i: number) => {
+  const r = ROOMS[i];
+  return { x: HOUSE_X + r.x * A, y: HOUSE_Y + r.y * A, w: r.w * A, h: r.h * A };
+};
+
+/** Design y of the floor line critters stand on, per room. */
+export const standY = (i: number) => {
+  const r = ROOMS[i];
+  return HOUSE_Y + (r.y + r.h - 4) * A;
+};
+
+type Paper = { base: number; accent: number; kind: "stripes" | "dots" | "diamonds" | "kitchen" | "stars" | "tiles" };
+
+export function drawHouse(): PixelArt {
+  const a = new PixelArt(HOUSE_W, HOUSE_H);
+  const wall = 0xfff1e0;
+
+  // Silhouette: chimney, roof, walls.
+  a.rect(146, 6, 14, 24, palette.peach);
+  a.rect(144, 4, 18, 4, dark(palette.peach, 0.1));
+  a.poly([[2, 39], [100, 2], [198, 39]], roofColor);
+  a.rect(6, 38, 188, HOUSE_H - 39, wall);
+  a.outline();
+
+  // Roof shingles and a round attic window.
+  for (let y = 10; y < 39; y += 5) {
+    for (let x = 0; x < HOUSE_W; x += 8) a.rect(x + ((y / 5) % 2) * 4, y, 1, 3, dark(roofColor, 0.18), onlyOn(roofColor));
+    a.rect(0, y + 3, HOUSE_W, 1, dark(roofColor, 0.12), onlyOn(roofColor));
+  }
+  a.circle(100, 24, 7.5, ink);
+  a.circle(100, 24, 6.5, palette.lemon);
+  a.rect(99, 18, 2, 13, ink).rect(94, 23, 13, 2, ink);
+  a.rect(146, 9, 14, 1, dark(palette.peach, 0.2)).rect(146, 15, 14, 1, dark(palette.peach, 0.2)).rect(146, 21, 14, 1, dark(palette.peach, 0.2));
+
+  const papers: Paper[] = [
+    { base: light(palette.pink, 0.65), accent: light(palette.pink, 0.4), kind: "stripes" },
+    { base: light(palette.lemon, 0.55), accent: light(palette.peach, 0.3), kind: "dots" },
+    { base: light(palette.mint, 0.55), accent: light(palette.mint, 0.25), kind: "diamonds" },
+    { base: light(palette.peach, 0.6), accent: 0xffffff, kind: "kitchen" },
+    { base: light(palette.lavender, 0.55), accent: light(palette.lemon, 0.2), kind: "stars" },
+    { base: light(palette.sky, 0.6), accent: light(palette.sky, 0.25), kind: "tiles" },
+  ];
+  ROOMS.forEach((r, i) => {
+    const p = papers[i];
+    a.rect(r.x - 1, r.y - 1, r.w + 2, r.h + 2, ink);
+    a.rect(r.x, r.y, r.w, r.h, p.base);
+    const on = onlyOn(p.base);
+    for (let y = r.y; y < r.y + r.h; y++) {
+      for (let x = r.x; x < r.x + r.w; x++) {
+        const lx = x - r.x;
+        const ly = y - r.y;
+        const hit =
+          (p.kind === "stripes" && lx % 8 < 2) ||
+          (p.kind === "dots" && ((lx % 8 === 3 && ly % 8 === 3) || (lx % 8 === 7 && ly % 8 === 7))) ||
+          (p.kind === "diamonds" && Math.floor(ly / 10) % 2 === 0 && ((lx + ly) % 10 === 0 || (lx - ly + 100) % 10 === 0)) ||
+          (p.kind === "kitchen" && ly > r.h * 0.42 && (Math.floor(lx / 4) + Math.floor(ly / 4)) % 2 === 0) ||
+          (p.kind === "stars" && lx % 12 === 5 && ly % 12 === 5) ||
+          (p.kind === "tiles" && (lx % 7 === 0 || ly % 7 === 0));
+        if (hit) a.set(x, y, p.accent, on);
+      }
+    }
+    if (p.kind === "stars") {
+      for (let y = r.y + 5; y < r.y + r.h - 8; y += 12) {
+        for (let x = r.x + 5; x < r.x + r.w; x += 12) a.set(x - 1, y, p.accent, on).set(x + 1, y, p.accent, on).set(x, y - 1, p.accent, on).set(x, y + 1, p.accent, on);
+      }
+    }
+    // Floor
+    const fy = r.y + r.h - 6;
+    if (i === 5 || i === 3) {
+      const tile = i === 5 ? light(palette.pink, 0.4) : light(palette.sky, 0.35);
+      for (let y = fy; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) a.set(x, y, (Math.floor(x / 3) + Math.floor(y / 3)) % 2 ? white : tile);
+    } else {
+      a.rect(r.x, fy, r.w, 6, wood);
+      for (let x = r.x + ((i * 5) % 12); x < r.x + r.w; x += 12) a.rect(x, fy + 1, 1, 5, dark(wood, 0.18));
+      a.rect(r.x, fy + 3, r.w, 1, dark(wood, 0.12));
+    }
+    a.rect(r.x, fy - 1, r.w, 1, dark(p.base, 0.2));
+  });
+
+  // Windows with transparent panes so the day/night sky shows through.
+  const windowAt = (x: number, y: number, w: number, h: number, curtain: number) => {
+    a.rect(x - 2, y - 2, w + 4, h + 4, ink);
+    a.rect(x - 1, y - 1, w + 2, h + 2, white);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) a.clear(x + i, y + j);
+    a.rect(x + Math.floor(w / 2), y, 1, h, white).rect(x, y + Math.floor(h / 2), w, 1, white);
+    a.rect(x - 3, y - 3, 3, h + 6, curtain).rect(x + w, y - 3, 3, h + 6, curtain);
+    a.rect(x - 4, y - 4, w + 8, 2, dark(curtain, 0.2));
+  };
+  windowAt(22, 50, 16, 14, palette.lavender); // bedroom
+  windowAt(64, 108, 14, 12, palette.peach); // living room
+  windowAt(160, 108, 14, 12, palette.mint); // kitchen
+  windowAt(40, 166, 14, 12, palette.pink); // playroom
+  windowAt(168, 166, 12, 12, palette.mint); // bathroom
+
+  // Rug in the living room.
+  a.ellipse(52, 149, 24, 2.4, palette.lavender);
+  a.ellipse(52, 149, 20, 1.3, light(palette.lavender, 0.4));
+  a.rect(6, HOUSE_H - 3, 188, 2, dark(0xfff1e0, 0.15));
+  return a;
+}
+
+// --- Furniture (bottom-centred sprites)
+
+export function drawBed(): PixelArt {
+  const a = new PixelArt(50, 22);
+  a.roundRect(0, 2, 7, 20, 2, palette.pink); // headboard
+  a.rect(44, 9, 6, 13, palette.pink); // footboard
+  a.rect(5, 12, 40, 6, white); // mattress
+  a.rect(16, 10, 30, 8, palette.lavender); // blanket
+  a.ellipse(11, 11, 5, 3, white); // pillow
+  a.rect(2, 19, 3, 3, wood).rect(45, 19, 3, 3, wood);
+  a.outline();
+  // Little hearts on the blanket.
+  for (const x of [22, 30, 38]) a.grid(x - 1, 12, ["p.p", "ppp", ".p."], { p: light(palette.pink, 0.2) });
+  a.rect(16, 10, 30, 1, light(palette.lavender, 0.4));
+  a.rect(1, 3, 1, 6, light(palette.pink, 0.5));
+  return a;
+}
+/** Where a critter lies on the bed, in art pixels from the bed's bottom-centre. */
+export const BED_TOP = 11;
+
+export function drawVanity(): PixelArt {
+  const a = new PixelArt(26, 42);
+  a.ellipse(13, 11, 10, 11, palette.lemon);
+  a.rect(1, 23, 24, 6, palette.pink);
+  a.rect(3, 29, 3, 13, palette.pink).rect(20, 29, 3, 13, palette.pink);
+  a.outline();
+  a.ellipse(13, 11, 7.5, 8.5, light(palette.sky, 0.55));
+  a.line(8, 9, 11, 5, white).line(9, 12, 13, 7, white);
+  a.rect(11, 25, 4, 2, palette.lemon);
+  a.set(5, 2, white).set(4, 3, white).set(6, 3, white).set(5, 4, white); // twinkle
+  return a;
+}
+
+export function drawFloorLamp(shade: number): PixelArt {
+  const a = new PixelArt(16, 40);
+  a.poly([[3, 1], [13, 1], [16, 11], [0, 11]], shade);
+  a.rect(7, 11, 2, 25, wood);
+  a.ellipse(8, 37.5, 6, 2.5, dark(wood, 0.2));
+  a.outline();
+  a.rect(4, 2, 1, 8, light(shade, 0.5));
+  return a;
+}
+/** Where the bulb is, in art pixels from the bottom-centre. */
+export const FLOOR_LAMP_BULB: [number, number] = [0, -34];
+
+export function drawNightLight(): PixelArt {
+  const a = new PixelArt(17, 17);
+  const pts: [number, number][] = [];
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 8 : 3.6;
+    const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+    pts.push([8.5 + Math.cos(ang) * r, 9 + Math.sin(ang) * r]);
+  }
+  a.poly(pts, palette.lemon);
+  a.outline();
+  a.grid(6, 8, ["k...k", ".....", "..k.."], { k: ink });
+  return a;
+}
+
+export function drawCeilingLamp(shade: number = palette.mint): PixelArt {
+  const a = new PixelArt(16, 22);
+  a.rect(7, 0, 2, 12, ink);
+  a.ellipse(8, 16, 7.5, 5.5, shade);
+  // Flat bottom edge on the shade.
+  const cut = a.filter((_x, y) => y <= 17);
+  cut.outline();
+  cut.rect(3, 13, 2, 2, light(shade, 0.5));
+  return cut;
+}
+
+export function drawSofa(): PixelArt {
+  const a = new PixelArt(54, 26);
+  const c = palette.mint;
+  a.roundRect(5, 1, 44, 14, 3, c); // back
+  a.rect(2, 13, 50, 8, c); // seat
+  a.roundRect(0, 8, 9, 15, 3, c); // arms
+  a.roundRect(45, 8, 9, 15, 3, c);
+  a.rect(4, 22, 3, 4, wood).rect(47, 22, 3, 4, wood);
+  a.outline();
+  a.rect(9, 13, 36, 1, dark(c, 0.15));
+  a.rect(26, 3, 1, 10, dark(c, 0.15));
+  a.ellipse(16, 8, 5, 3.5, palette.pink); // cushion
+  a.rect(6, 3, 1, 4, light(c, 0.5));
+  return a;
+}
+export const SOFA_SEAT = 13;
+
+export function drawRadio(): PixelArt {
+  const a = new PixelArt(24, 32);
+  // side table
+  a.rect(2, 16, 20, 3, wood);
+  a.rect(4, 19, 2, 13, wood).rect(18, 19, 2, 13, wood);
+  // radio
+  a.roundRect(2, 4, 20, 12, 2, 0xff9e80);
+  a.line(16, 4, 21, 0, ink);
+  a.outline();
+  a.circle(8, 10, 3.6, dark(0xff9e80, 0.35));
+  for (const [x, y] of [[7, 9], [9, 9], [8, 11], [6, 11], [10, 11]]) a.set(x, y, dark(0xff9e80, 0.55));
+  a.rect(14, 7, 6, 2, palette.lemon);
+  a.circle(16, 12, 1.5, palette.paper);
+  return a;
+}
+
+export function drawBlocks(): PixelArt {
+  const a = new PixelArt(26, 22);
+  a.rect(1, 11, 11, 11, palette.pink);
+  a.rect(13, 11, 11, 11, palette.sky);
+  a.rect(7, 0, 11, 11, palette.mint);
+  a.outline();
+  a.rect(1, 11, 11, 1, light(palette.pink, 0.5));
+  // little symbols: heart, star-ish plus, circle
+  a.circle(5.2, 16, 1.6, palette.paper).circle(8, 16, 1.6, palette.paper).poly([[3.4, 16.6], [9.8, 16.6], [6.6, 20]], palette.paper);
+  a.rect(18, 13, 1, 7, palette.paper).rect(15, 16, 7, 1, palette.paper);
+  a.circle(12.5, 5.5, 3, palette.paper);
+  a.circle(12.5, 5.5, 1.6, palette.mint);
+  return a;
+}
+
+export function drawPlant(): PixelArt {
+  const a = new PixelArt(18, 30);
+  a.ellipse(6, 10, 4, 8, palette.mint);
+  a.ellipse(12, 9, 4, 8, palette.mint);
+  a.ellipse(9, 6, 3.5, 7, mix(palette.mint, 0x5fbf8f, 0.4));
+  a.poly([[3, 17], [15, 17], [13, 29], [5, 29]], 0xff9e80);
+  a.outline();
+  a.rect(3, 17, 12, 2, dark(0xff9e80, 0.15));
+  return a;
+}
+
+// --- UI icons
+
+export function drawSun(): PixelArt {
+  const a = new PixelArt(26, 26);
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * Math.PI * 2;
+    a.line(13 + Math.cos(ang) * 8, 13 + Math.sin(ang) * 8, 13 + Math.cos(ang) * 12, 13 + Math.sin(ang) * 12, palette.lemon);
+  }
+  a.circle(13, 13, 7, palette.lemon);
+  a.outline();
+  a.grid(9, 11, ["k...k", ".....", ".kkk."], { k: ink });
+  return a;
+}
+
+export function drawMoon(): PixelArt {
+  const a = new PixelArt(26, 26);
+  a.circle(13, 13, 10, palette.lemon);
+  // Bite out a crescent.
+  const moon = a.filter((x, y) => (x + 0.5 - 18) ** 2 + (y + 0.5 - 9) ** 2 > 64);
+  moon.outline();
+  moon.grid(6, 13, ["kk.", "...", ".k."], { k: ink });
+  return moon;
+}
+
+/** Big round "go" door shown above furniture that leads to another game. */
+export function drawGoArrow(): PixelArt {
+  const a = new PixelArt(16, 16);
+  a.poly([[3, 2], [14, 8], [3, 14]], palette.paper);
+  a.outline();
+  return a;
+}
+
+export function drawNote(): PixelArt {
+  const a = new PixelArt(10, 12);
+  a.ellipse(3, 9, 3, 2.2, palette.lavender);
+  a.rect(5, 1, 1, 8, palette.lavender);
+  a.rect(5, 1, 4, 2, palette.lavender);
+  a.outline();
+  return a;
+}
+
+export function drawZ(): PixelArt {
+  const a = new PixelArt(9, 9);
+  a.rect(1, 1, 7, 2, palette.sky).rect(1, 6, 7, 2, palette.sky);
+  a.line(6, 3, 2, 6, palette.sky).line(7, 3, 3, 6, palette.sky);
+  a.outline();
+  return a;
+}
+
+/** Small house for the overview card, 34×32. */
+export function drawHouseIcon(): PixelArt {
+  const a = new PixelArt(34, 32);
+  a.poly([[1, 14], [17, 1], [33, 14]], roofColor);
+  a.rect(4, 13, 26, 18, 0xfff1e0);
+  a.outline();
+  a.rect(7, 16, 8, 7, light(palette.sky, 0.3));
+  a.rect(10, 16, 1, 7, white).rect(7, 19, 8, 1, white);
+  a.roundRect(19, 19, 8, 12, 2, palette.lavender);
+  a.set(25, 25, palette.lemon);
+  // heart on the roof
+  a.circle(15.5, 8, 1.5, palette.pink).circle(18.5, 8, 1.5, palette.pink).poly([[13.8, 8.4], [20.2, 8.4], [17, 11.5]], palette.pink);
+  return a;
+}
+
+// --- Kitchen
+
+export function drawFridge(open = false): PixelArt {
+  const a = new PixelArt(22, 38);
+  const c = 0xf4f7ff;
+  a.roundRect(1, 0, 20, 38, 3, c);
+  a.outline();
+  a.rect(1, 13, 20, 1, ink);
+  a.rect(17, 5, 2, 5, palette.sky).rect(17, 17, 2, 7, palette.sky);
+  a.rect(4, 2, 1, 9, 0xffffff);
+  if (open) {
+    // Door swung open: shelves with treats.
+    a.rect(2, 14, 18, 23, light(palette.sky, 0.6));
+    a.rect(2, 22, 18, 1, dark(palette.sky, 0.2)).rect(2, 30, 18, 1, dark(palette.sky, 0.2));
+    a.circle(6, 19.5, 2.2, 0xff5a72).set(6, 17, palette.mint);
+    a.rect(11, 17, 6, 5, palette.lemon).rect(11, 17, 6, 1, dark(palette.lemon, 0.2));
+    a.rect(5, 25, 4, 5, 0xffffff).rect(5, 25, 4, 1, palette.sky);
+    a.circle(14, 27.5, 2.5, palette.pink).set(14, 25, 0xffffff);
+    a.rect(6, 33, 10, 3, palette.peach);
+  } else {
+    a.grid(8, 24, ["k...k", ".....", ".kkk."], { k: ink });
+    a.ellipse(5, 28, 1.6, 1, palette.blush).ellipse(16, 28, 1.6, 1, palette.blush);
+  }
+  return a;
+}
+
+export function drawStove(): PixelArt {
+  const a = new PixelArt(24, 34);
+  const c = palette.pink;
+  // pot
+  a.roundRect(5, 0, 14, 9, 2, palette.sky);
+  a.rect(3, 2, 2, 2, palette.sky).rect(19, 2, 2, 2, palette.sky);
+  // stove
+  a.rect(0, 10, 24, 24, c);
+  a.outline();
+  a.rect(0, 10, 24, 2, dark(c, 0.2));
+  a.roundRect(4, 17, 16, 12, 2, dark(c, 0.3));
+  a.roundRect(6, 19, 12, 8, 1, 0xffd2a6);
+  a.rect(6, 13, 3, 2, ink).rect(15, 13, 3, 2, ink);
+  a.rect(7, 1, 3, 1, light(palette.sky, 0.5));
+  return a;
+}
+
+export function drawTable(): PixelArt {
+  const a = new PixelArt(34, 18);
+  a.rect(0, 0, 34, 4, palette.lemon);
+  a.rect(3, 4, 3, 14, wood).rect(28, 4, 3, 14, wood);
+  a.outline();
+  for (let x = 0; x < 34; x += 4) a.rect(x, 0, 2, 2, 0xffffff, onlyOn(palette.lemon));
+  return a;
+}
+
+export function drawCake(): PixelArt {
+  const a = new PixelArt(14, 14);
+  a.rect(1, 6, 12, 8, palette.pink);
+  a.rect(1, 6, 12, 3, 0xffffff);
+  a.rect(6, 1, 2, 5, palette.sky);
+  a.outline();
+  a.set(6, 0, 0xffb347).set(7, 0, 0xffb347);
+  a.set(3, 9, 0xffffff).set(9, 10, 0xffffff);
+  return a;
+}
+
+// --- Playroom
+
+export function drawSlide(): PixelArt {
+  const a = new PixelArt(44, 34);
+  // ladder
+  a.rect(2, 4, 3, 30, palette.sky).rect(10, 4, 3, 30, palette.sky);
+  for (let y = 8; y < 32; y += 6) a.rect(2, y, 11, 2, palette.sky);
+  // platform and chute
+  a.rect(1, 2, 14, 4, palette.lemon);
+  a.poly([[13, 2], [18, 2], [43, 29], [43, 33], [38, 33], [13, 7]], palette.pink);
+  a.outline();
+  a.line(16, 4, 40, 30, light(palette.pink, 0.5));
+  return a;
+}
+/** Slide start (top) and end (bottom) in art pixels from the slide's bottom-centre. */
+export const SLIDE_TOP: [number, number] = [-14, -32];
+export const SLIDE_END: [number, number] = [20, -2];
+
+export function drawBall(): PixelArt {
+  const a = new PixelArt(14, 14);
+  a.circle(7, 7, 6.5, palette.pink);
+  a.outline();
+  a.rect(0, 6, 14, 2, 0xffffff, onlyOn(palette.pink));
+  a.circle(7, 7, 2, palette.lemon);
+  a.set(4, 3, 0xffffff).set(5, 3, 0xffffff);
+  return a;
+}
+
+export function drawPuff(): PixelArt {
+  const a = new PixelArt(10, 8);
+  a.circle(3, 4.5, 2.6, 0xffffff).circle(6.5, 3.5, 3, 0xffffff);
+  return a;
+}
+
+/** Arrow pointing right, 20×20, for walking between rooms when zoomed in. */
+export function drawArrowIcon(): PixelArt {
+  const a = new PixelArt(20, 20);
+  a.poly([[4, 2], [17, 10], [4, 18]], palette.pink);
+  a.outline();
+  return a;
+}
