@@ -15,6 +15,7 @@ import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { IconButton } from "@shared/ui";
 import { babble, chirp } from "@shared/voice";
+import { drawGoArrow } from "../doll-house/art";
 import { drawBasket, drawBed, drawCan, drawDrop, drawPacket, drawPlant, drawProduce, type PlantKind, PLANTS, RIPE, soil } from "./art";
 
 const GAME_ID = "garden";
@@ -196,6 +197,27 @@ basketSprite.scale.set(3.5);
 const basketPile = new Container();
 ui.addChild(basketPile, basketSprite);
 
+// With enough food in the basket it becomes the way to the picnic in the Doll House.
+const PICNIC_FOODS: PlantKind[] = ["carrot", "strawberry", "pumpkin"];
+const PICNIC_MIN = 3;
+const picnicReady = () => PICNIC_FOODS.reduce((n, k) => n + (basket[k] ?? 0), 0) >= PICNIC_MIN;
+function goPicnic() {
+  tone({ freq: 660, slideTo: 1320, duration: 0.18, type: "square", volume: 0.07 });
+  location.href = "../doll-house/?picnic=1";
+}
+const goBadge = new IconButton(tex(drawGoArrow()), goPicnic, { size: 56, iconScale: 2, color: palette.pink });
+ui.addChild(goBadge);
+basketSprite.eventMode = "static";
+basketSprite.cursor = "pointer";
+basketSprite.on("pointertap", () => {
+  if (picnicReady()) return goPicnic();
+  // Not enough yet: the basket gives a little hop.
+  const b = basketSprite.scale.x;
+  void tween(250, (k) => basketSprite.scale.set(b * (1 + Math.sin(k * Math.PI) * 0.12)), ease.linear, basketSprite);
+  tone({ freq: 440, slideTo: 380, duration: 0.1, type: "triangle", volume: 0.05 });
+});
+const refreshBadge = () => (goBadge.visible = picnicReady());
+
 function drawPile() {
   basketPile.removeChildren().forEach((c) => c.destroy());
   // Up to eight of the most-picked kinds peek out of the basket.
@@ -209,6 +231,7 @@ function drawPile() {
   });
 }
 drawPile();
+refreshBadge();
 
 // --- Layout
 
@@ -254,6 +277,7 @@ function layout() {
   // Bottom-right, beside the toolbar, where tall plants can't hide it.
   basketSprite.position.set(v.x + v.width - 80, v.y + v.height - 24);
   basketPile.position.set(basketSprite.x, basketSprite.y);
+  goBadge.position.set(basketSprite.x + 36, basketSprite.y - 100);
   if (!helperBusy) helper.position.set(v.x + 90, bottom - 20);
 }
 game.onResize(layout);
@@ -386,6 +410,12 @@ function harvest(i: number) {
   }, ease.linear, item).then(() => {
     item.destroy();
     drawPile();
+    if (!goBadge.visible && picnicReady()) {
+      refreshBadge();
+      goBadge.scale.set(0);
+      void tween(300, (k) => goBadge.scale.set(ease.outBack(k)), ease.linear, goBadge);
+      [523, 659, 784].forEach((f, n) => setTimeout(() => tone({ freq: f, duration: 0.1, type: "square", volume: 0.05 }), n * 90));
+    }
     const b = basketSprite.scale.x;
     void tween(250, (k) => basketSprite.scale.set(b * (1 + Math.sin(k * Math.PI) * 0.15)), ease.linear, basketSprite);
     tone({ freq: 1047, duration: 0.08, type: "square", volume: 0.05 });
@@ -404,6 +434,9 @@ app.ticker.add((ticker: Ticker) => {
   const dt = ticker.deltaMS / 1000;
   time += dt;
   helper.update(dt);
+  if (goBadge.visible && Math.random() < dt * 1.2) {
+    sparkleBurst(fx, basketSprite.x + rand(-60, 60), basketSprite.y - rand(20, 90), { count: 1, dist: 10, scale: 2 });
+  }
   const now = Date.now();
   shimmer -= dt;
   const doShimmer = shimmer <= 0;

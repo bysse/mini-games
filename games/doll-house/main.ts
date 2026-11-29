@@ -8,7 +8,7 @@ import { CritterSprite, critterTexture } from "@shared/critter-sprite";
 import { draggable } from "@shared/drag";
 import { confettiRain, floatHearts, sparkleBurst } from "@shared/effects";
 import { strings } from "@shared/i18n";
-import { gameHref } from "@shared/nav";
+import { gameHref, param } from "@shared/nav";
 import { artTexture } from "@shared/pixel";
 import { rand } from "@shared/random";
 import { tone } from "@shared/sound";
@@ -886,7 +886,7 @@ const wishTargets: Record<WishKind, { room: number; thing: () => Sprite; icon: (
   vacation: { room: -1, thing: () => bed, icon: () => tex(drawPackIcon()) },
 };
 let wish: Wish | null = null;
-let wishTimer = rand(40, 70); // seconds into a visit before the first wish
+let wishTimer = 10; // seconds into a visit before the first wish: soon, kids are impatient
 
 function makeWish(forced?: { c?: Critter; kind?: WishKind }): boolean {
   endWish(false);
@@ -1376,6 +1376,12 @@ function endParty() {
 }
 
 refreshPicnic();
+
+// Arriving from the Garden's basket: start the picnic straight away (once; a reload doesn't repeat it).
+if (param("picnic")) {
+  history.replaceState(null, "", location.pathname);
+  setTimeout(() => startParty(), 700);
+}
 
 // --- Postcards from critters on vacation, stuck to the fridge door.
 
