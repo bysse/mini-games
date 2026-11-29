@@ -34,6 +34,10 @@ export class CritterSprite extends Container {
   private time = Math.random() * 10;
   private nextBlink = 2 + Math.random() * 3;
   private bouncing = false;
+  /** Leaning toward something it's looking at: -1 (left) … 1 (right). */
+  private lean = 0;
+  private leanTarget = 0;
+  private leanUntil = 0;
 
   constructor(
     private look: CritterLook,
@@ -70,6 +74,15 @@ export class CritterSprite extends Container {
   calm() {
     this.override = null;
     this.refresh();
+  }
+
+  /**
+   * Lean toward something to the left (dir < 0) or right (dir > 0) for a
+   * moment, as if looking at it, then straighten up again.
+   */
+  lookToward(dir: number, seconds = 1.2) {
+    this.leanTarget = Math.max(-1, Math.min(1, dir));
+    this.leanUntil = this.time + seconds;
   }
 
   /** Happy hop. */
@@ -109,6 +122,13 @@ export class CritterSprite extends Container {
         this.sprite.texture = critterTexture(this.look, want);
       }
     }
+    if (this.time > this.leanUntil) this.leanTarget = 0;
+    if (this.lean !== 0 || this.leanTarget !== 0) {
+      this.lean += (this.leanTarget - this.lean) * Math.min(1, dt * 7);
+      if (Math.abs(this.lean) < 0.002 && this.leanTarget === 0) this.lean = 0;
+      this.sprite.x = this.lean * this.pixel * 2.5;
+      this.sprite.rotation = this.lean * 0.13;
+    }
     if (!this.bouncing) {
       const b = Math.sin(this.time * 2.2) * 0.025;
       this.sprite.scale.set(this.pixel * (1 + b), this.pixel * (1 - b));
@@ -119,6 +139,7 @@ export class CritterSprite extends Container {
   private syncOverlay() {
     this.overlay.position.copyFrom(this.sprite.position);
     this.overlay.scale.copyFrom(this.sprite.scale);
+    this.overlay.rotation = this.sprite.rotation;
   }
 
   private refresh() {

@@ -632,3 +632,52 @@ export function drawXmasTree(): PixelArt {
   a.rect(8, 0, 2, 3, palette.lemon).set(7, 1, palette.lemon).set(10, 1, palette.lemon);
   return a;
 }
+
+/** A little bird, 12×10, facing right; `flap` raises its wing. */
+export function drawBird(flap = false): PixelArt {
+  const a = new PixelArt(12, 10);
+  const body = palette.sky;
+  a.ellipse(5.5, 6, 4.5, 3.2, body).circle(8.5, 3.5, 2.6, body);
+  a.rect(0, 4, 2, 2, body); // tail
+  a.outline();
+  a.set(9, 3, ink);
+  a.rect(11, 4, 1, 1, 0xff9a3c);
+  a.set(8, 5, palette.blush);
+  if (flap) a.rect(3, 1, 4, 3, light(body, 0.35)).outline();
+  else a.rect(3, 5, 4, 2, light(body, 0.35));
+  a.rect(5, 9, 1, 1, 0xff9a3c).rect(7, 9, 1, 1, 0xff9a3c);
+  return a;
+}
+
+/** A mouse, 14×9, facing right. */
+export function drawMouse(): PixelArt {
+  const a = new PixelArt(14, 9);
+  const fur = 0xd8c3b0;
+  a.ellipse(6, 5.5, 5, 3.4, fur).circle(10, 4.5, 2.6, fur);
+  a.circle(8.5, 1.8, 1.8, fur);
+  a.outline();
+  a.set(8.5, 1.8, palette.pink);
+  a.set(11, 4, ink).set(13, 5, palette.pink);
+  a.line(0, 4, 1, 6, palette.pink); // tail
+  a.rect(4, 8, 1, 1, palette.pink).rect(8, 8, 1, 1, palette.pink);
+  return a;
+}
+
+/** A mouse hole in the skirting board, 10×8. */
+export function drawMouseHole(): PixelArt {
+  const a = new PixelArt(10, 8);
+  a.ellipse(4.5, 7, 4.5, 6, 0x3b2f48);
+  a.outline(dark(wood, 0.3));
+  return a;
+}
+
+/** A butterfly, 11×8; `open` spreads its wings. */
+export function drawButterfly(color: number, open = true): PixelArt {
+  const a = new PixelArt(11, 8);
+  if (open) a.ellipse(2.5, 2.5, 2.5, 2.5, color).ellipse(8.5, 2.5, 2.5, 2.5, color).ellipse(3, 6, 2, 1.6, color).ellipse(8, 6, 2, 1.6, color);
+  else a.ellipse(3.5, 3, 1.5, 3, color).ellipse(7.5, 3, 1.5, 3, color);
+  a.outline();
+  a.rect(5, 1, 1, 7, ink);
+  if (open) a.set(2, 2, white).set(8, 2, white);
+  return a;
+}
