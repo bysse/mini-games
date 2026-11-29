@@ -88,6 +88,10 @@ const SIZES: [number, number][] = [
 ];
 const LEVEL_KEY = `${GAME_ID}:level`;
 let level = Math.max(0, load<number>(LEVEL_KEY, 0) | 0);
+/** The size being played: the next new level, or once all are cleared a random one from the harder half. */
+let current = 0;
+const pickLevel = () =>
+  level < SIZES.length ? level : Math.floor(SIZES.length / 2) + Math.floor(Math.random() * (SIZES.length - Math.floor(SIZES.length / 2)));
 
 /** Hearts fill about two thirds of a path. */
 const HEART_SCALE = () => (CELL * 0.6) / heartTexture().width;
@@ -116,7 +120,8 @@ const artX = (cx: number) => cellCenter(cx);
 const artY = (cy: number) => cellCenter(cy);
 
 function startLevel() {
-  const [a, b] = SIZES[Math.min(level, SIZES.length - 1)];
+  current = pickLevel();
+  const [a, b] = SIZES[current];
   // Long side along the long side of the screen.
   const portrait = game.view.height > game.view.width;
   const [cols, rows] = portrait ? [b, a] : [a, b];
@@ -210,9 +215,9 @@ function drawHeartSlots() {
 function drawLevelDots() {
   dotBar.removeChildren().forEach((c) => c.destroy());
   const n = SIZES.length;
-  const on = Math.min(level, n - 1);
+  const on = current;
   for (let i = 0; i < n; i++) {
-    const s = new Sprite(i < on ? dotDone : i === on ? dotNow : dotTodo);
+    const s = new Sprite(i === on ? dotNow : i < level ? dotDone : dotTodo);
     s.anchor.set(0.5);
     s.scale.set(i === on ? 4 : 3);
     s.x = (i - (n - 1) / 2) * 26;
@@ -481,6 +486,9 @@ if (import.meta.env.DEV) {
     },
     get level() {
       return level;
+    },
+    get size() {
+      return { current, cols: maze.cols, rows: maze.rows };
     },
     next: () => nextBtn.visible && nextLevel(),
   };

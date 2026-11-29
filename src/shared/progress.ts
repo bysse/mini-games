@@ -28,6 +28,7 @@ export const PROGRESS: Progress[] = [
     keys: ["way-home:level"],
     summary: (l) => {
       const n = num("way-home:level");
+      if (n >= 15) return say(l, "ALL 15 LEVELS", "ALLA 15 NIVÅER");
       return n ? say(l, `LEVEL ${n + 1}`, `NIVÅ ${n + 1}`) : null;
     },
   },

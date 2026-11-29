@@ -17,7 +17,7 @@ import { ease, tween } from "@shared/tween";
 import { IconButton, label, messageCard, panel } from "@shared/ui";
 import { type Destination, sendOnVacation } from "@shared/vacation";
 import { babble, chirp } from "@shared/voice";
-import { drawHouseIcon, drawThought, THOUGHT_CENTER } from "../doll-house/art";
+import { drawEnvelope, drawHouseIcon, drawMailbox, drawThought, THOUGHT_CENTER } from "../doll-house/art";
 import { CELL, type Cell, CLOTH_COLORS, drawDestination, drawGarment, type Garment } from "./art";
 import { footprint, makePuzzle, type Placement, turned } from "./puzzle";
 
@@ -66,7 +66,8 @@ const cached = (key: string, make: () => Parameters<typeof artTexture>[0]) => {
 
 const traveller = getCollection().find((c) => c && c.look && c.id === critterParam());
 
-// --- Puzzle size grows with the number of trips taken.
+// --- Puzzle size grows with the number of trips taken; once every size has
+// been packed, each trip picks one of them at random.
 
 const TRIPS_KEY = `${GAME_ID}:trips`;
 const trips = Math.max(0, load<number>(TRIPS_KEY, 0) | 0);
@@ -80,7 +81,7 @@ const SIZES: [number, number][] = [
   [6, 5],
   [7, 5],
 ];
-const [COLS, ROWS] = SIZES[Math.min(trips, SIZES.length - 1)];
+const [COLS, ROWS] = SIZES[trips < SIZES.length ? trips : Math.floor(Math.random() * SIZES.length)];
 /** The first trips are gentler: clothes already lie the right way round, and help comes sooner. */
 const EASY = trips < 3;
 const HINT_AFTER = EASY ? 4 : 9;
@@ -378,11 +379,11 @@ async function finish() {
   void tween(1500, (k) => parts.forEach((pp, i) => (pp.x = starts[i] + dx * k)), ease.inQuad, caseBody);
   for (let i = 0; i < 4; i++) await c.hop(28);
   await wait(400);
-  showPostcard();
+  showGoodbye();
 }
 
-/** The postcard that will arrive in the Doll House, and a button home. */
-function showPostcard() {
+/** Goodbye: the critter at its destination, a hint that a postcard is on its way, and a button home. */
+function showGoodbye() {
   const t = traveller!;
   const card = new Container();
   const W = 560;
@@ -393,20 +394,36 @@ function showPostcard() {
   scene.scale.set(8);
   scene.position.set(-110, -30);
   const pic = new CritterSprite(t.look, 3.4);
-  pic.position.set(130, -20);
+  pic.position.set(-30, 30);
   pic.react("happy", 0);
+  // The mailbox with its flag up: a postcard will come to the Doll House.
+  const box = new Sprite(cached("mailbox", () => drawMailbox(true)));
+  box.anchor.set(0.5, 1);
+  box.scale.set(4);
+  box.position.set(150, 60);
+  const env = new Sprite(cached("envelope", drawEnvelope));
+  env.anchor.set(0.5);
+  env.scale.set(4);
+  env.position.set(150, -100);
   const bye = label(text.bye(t.name.toUpperCase()), { fontSize: 52, fill: palette.pinkDark });
   if (bye.width > W - 60) bye.scale.set((W - 60) / bye.width);
   bye.y = H / 2 - 60;
-  card.addChild(scene, pic, bye);
+  card.addChild(scene, pic, box, env, bye);
   const v = game.view;
+  const k = Math.min(1, (v.width - 40) / (W + 20));
   card.position.set(v.x + v.width / 2, v.y + v.height / 2 - 40);
-  card.scale.set(0.6);
+  card.scale.set(0.6 * k);
   ui.addChild(card);
-  void tween(300, (k) => card.scale.set(0.6 + 0.4 * ease.outBack(k)), ease.linear, card);
-  app.ticker.add((tk) => pic.update(tk.deltaMS / 1000));
+  void tween(300, (q) => card.scale.set(k * (0.6 + 0.4 * ease.outBack(q))), ease.linear, card);
+  let time = 0;
+  app.ticker.add((tk) => {
+    pic.update(tk.deltaMS / 1000);
+    time += tk.deltaMS / 1000;
+    env.y = -100 + Math.sin(time * 3) * 10;
+    env.rotation = Math.sin(time * 2) * 0.15;
+  });
   const home = new IconButton(cached("house", drawHouseIcon), () => (location.href = backHref()), { size: 120, iconScale: 2.6, color: palette.lemon });
-  home.position.set(card.x, card.y + H / 2 + 90);
+  home.position.set(card.x, card.y + (H / 2) * k + 90);
   ui.addChild(home);
 }
 

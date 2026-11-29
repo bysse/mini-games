@@ -28,7 +28,14 @@ export interface Postcard {
   dest: Destination;
   /** ms since epoch. */
   sent: number;
+  /** When it lands in the Doll House mailbox (ms since epoch). Older cards have none: already delivered. */
+  arrives?: number;
+  /** False while it waits in the mailbox; older cards have none: already on the fridge. */
+  opened?: boolean;
 }
+
+/** How long a postcard takes to arrive after the critter leaves. */
+export const POST_DELAY_MS = 2 * 60 * 1000;
 
 const POSTCARDS_KEY = "postcards";
 
@@ -38,9 +45,37 @@ export function getPostcards(): Postcard[] {
 }
 
 /** The critter leaves the collection and a postcard from its trip arrives. */
-export function sendOnVacation(critter: OwnedCritter, dest: Destination): void {
+export function sendOnVacation(critter: OwnedCritter, dest: Destination): Postcard {
   removeCritter(critter.id);
-  save(POSTCARDS_KEY, [...getPostcards(), { name: critter.name, look: critter.look, dest, sent: Date.now() }].slice(-12));
+  const sent = Date.now();
+  const card: Postcard = { name: critter.name, look: critter.look, dest, sent, arrives: sent + POST_DELAY_MS, opened: false };
+  // Keep the newest dozen, but never drop mail that hasn't been opened yet.
+  const all = [...getPostcards(), card];
+  const keep = all.filter((p, i) => p.opened === false || i >= all.length - 12);
+  save(POSTCARDS_KEY, keep);
+  return card;
+}
+
+/** Cards that have been opened and live on the fridge. */
+export const fridgeCards = (): Postcard[] => getPostcards().filter((p) => p.opened !== false);
+
+/** Unopened cards that have arrived in the mailbox by `now`. */
+export const mailWaiting = (now = Date.now()): Postcard[] => getPostcards().filter((p) => p.opened === false && (p.arrives ?? 0) <= now);
+
+/** When the next unopened card arrives, or null if none is on its way. */
+export function nextMailAt(): number | null {
+  const t = getPostcards()
+    .filter((p) => p.opened === false)
+    .map((p) => p.arrives ?? 0);
+  return t.length ? Math.min(...t) : null;
+}
+
+/** Take a card out of the mailbox; it goes on the fridge. */
+export function openMail(card: Postcard): void {
+  save(
+    POSTCARDS_KEY,
+    getPostcards().map((p) => (p.sent === card.sent && p.name === card.name ? { ...p, opened: true } : p)),
+  );
 }
 
 const text = strings({

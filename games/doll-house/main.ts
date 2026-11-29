@@ -11,20 +11,22 @@ import { strings } from "@shared/i18n";
 import { gameHref, param } from "@shared/nav";
 import { artTexture } from "@shared/pixel";
 import { rand } from "@shared/random";
+import { isChristmasTime, season } from "@shared/season";
 import { tone } from "@shared/sound";
 import { chirp } from "@shared/voice";
 import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
-import { IconButton, label, panel, toast } from "@shared/ui";
+import { IconButton, toast } from "@shared/ui";
 import { drawSpaIcon, drawTubBack, drawTubFront, TUB_FOAM, TUB_W } from "../critter-spa/art";
 import { drawEgg, drawNestBack, drawNestFront, eggFor } from "../egg-hatchery/art";
 import { drawBubble } from "../bubble-pop/art";
 import { drawCafeIcon } from "../critter-cafe/art";
 import { drawWayHomeCard } from "../way-home/art";
 import { drawBasket, drawPatch, drawProduce, type PlantKind } from "../garden/art";
-import { drawDestination, drawPackIcon } from "../pack-and-go/art";
-import { getPostcards, type Postcard, wantsVacations } from "@shared/vacation";
+import { drawPackIcon } from "../pack-and-go/art";
+import { POSTCARD_W, postcardCard } from "../pack-and-go/postcard";
+import { fridgeCards, mailWaiting, openMail, type Postcard, wantsVacations } from "@shared/vacation";
 import {
   A,
   BED_TOP,
@@ -47,7 +49,11 @@ import {
   drawNightLight,
   drawNote,
   drawPlant,
+  drawEnvelope,
+  drawMailbox,
   drawPostcardMini,
+  drawSnowman,
+  drawXmasTree,
   drawPuff,
   drawRadio,
   drawSlide,
@@ -72,6 +78,7 @@ import {
   standY,
   THOUGHT_CENTER,
 } from "./art";
+import { pickWeather, Weather, type WeatherKind } from "./weather";
 
 const GAME_ID = "doll-house";
 const ROOM_COUNT = ROOMS.length;
@@ -108,7 +115,9 @@ const glowMask = new Graphics();
 const fx = new Container();
 const ui = new Container();
 world.addChild(ground, houseLayer, furnBack, critterLayer, furnFront, night, glows, glowMask, fx);
-root.addChild(sky, world, ui);
+// Weather falls behind the house: around it and past its windows.
+const weather = new Weather(() => game.view);
+root.addChild(sky, weather.layer, world, ui);
 critterLayer.sortableChildren = true;
 glows.mask = glowMask;
 // Lighting is only paint on top: it must never take touches meant for the rooms below
@@ -137,10 +146,20 @@ let isNight = load<boolean>(`${GAME_ID}:night`, false) === true;
 const GROUND_Y = HOUSE_Y + HOUSE_H * A - 8;
 const skyStars = Array.from({ length: 40 }, () => [Math.random(), Math.random() * 0.8, Math.random()] as const);
 
+const SEASON = season();
+const winter = SEASON === "winter";
+const SNOWMAN_X = HOUSE_X + 200 * A + 128;
+const WEATHERS: WeatherKind[] = ["clear", "rain", "snow", "leaves"];
+const forcedWeather = WEATHERS.find((w) => w === param("weather"));
+weather.set(forcedWeather ?? pickWeather(SEASON), true);
+let skyWeather = weather.kind;
+
 function drawSky() {
   const v = game.view;
   sky.clear();
-  sky.rect(v.x, v.y, v.width, v.height).fill(isNight ? 0x2b2a5a : 0xbfe6ff);
+  const grey = skyWeather === "rain";
+  const daySky = grey ? 0xa9c3d6 : skyWeather === "snow" ? 0xd3e2f0 : 0xbfe6ff;
+  sky.rect(v.x, v.y, v.width, v.height).fill(isNight ? (grey ? 0x24233f : 0x2b2a5a) : daySky);
   if (isNight) {
     for (const [fx0, fy0, s] of skyStars) {
       sky.rect(Math.round(v.x + fx0 * v.width), Math.round(v.y + fy0 * v.height * 0.8), s > 0.7 ? 8 : 4, s > 0.7 ? 8 : 4);
@@ -149,22 +168,37 @@ function drawSky() {
     sky.circle(v.x + v.width - 90, v.y + 200, 30).fill(0xfff6c8);
     sky.circle(v.x + v.width - 78, v.y + 190, 27).fill(0x2b2a5a);
   } else {
-    sky.circle(v.x + 80, v.y + 190, 36).fill(palette.lemon);
+    if (!grey) sky.circle(v.x + 80, v.y + 190, 36).fill(skyWeather === "snow" ? 0xfff3c0 : palette.lemon);
     const cloud = (x: number, y: number) => sky.rect(x, y, 96, 24).rect(x + 16, y - 16, 48, 16).rect(x + 48, y - 28, 32, 12);
     cloud(v.x + v.width - 150, v.y + 300);
     cloud(v.x + 20, v.y + 380);
     cloud(v.x + v.width - 130, v.y + 560);
-    sky.fill(0xffffff);
+    if (grey) cloud(v.x + v.width / 2 - 60, v.y + 120);
+    sky.fill(grey ? 0xe2e8ef : 0xffffff);
   }
 }
 game.onResize(drawSky);
 
 function drawGround() {
   ground.clear();
-  ground.rect(-2000, GROUND_Y, 5000, 2000).fill(isNight ? 0x4f7a6a : 0x9edfa5);
-  ground.rect(-2000, GROUND_Y, 5000, 8).fill(isNight ? 0x3f6458 : 0x7cc98a);
+  // Snow lies on the lawn all winter; autumn grass is a little golden.
+  const [grass, edge] = winter
+    ? isNight ? [0x8f9cc0, 0x7a88ad] : [0xf3f7ff, 0xd5e1f2]
+    : SEASON === "autumn"
+      ? isNight ? [0x5a7a5e, 0x48664c] : [0xb8dc94, 0x9cc87a]
+      : isNight ? [0x4f7a6a, 0x3f6458] : [0x9edfa5, 0x7cc98a];
+  ground.rect(-2000, GROUND_Y, 5000, 2000).fill(grass);
+  ground.rect(-2000, GROUND_Y, 5000, 8).fill(edge);
   for (let x = -640; x < 1700; x += 64) {
     if (x > HOUSE_X - 40 && x < HOUSE_X + 700) continue;
+    if (winter) {
+      ground.rect(x + 18, GROUND_Y + 22, 12, 4).fill(isNight ? 0x7a88ad : 0xdfe8f6); // little drifts
+      continue;
+    }
+    if (SEASON === "autumn") {
+      ground.rect(x + 20, GROUND_Y + 20, 8, 4).fill(x % 128 ? 0xe07a5f : 0xf2a65a); // fallen leaves
+      continue;
+    }
     ground.rect(x + 20, GROUND_Y + 16, 8, 8).fill(x % 128 ? palette.pink : palette.lemon);
     ground.rect(x + 22, GROUND_Y + 24, 4, 10).fill(0x5fbf8f);
   }
@@ -290,12 +324,12 @@ const bathLamp = place(tex(drawCeilingLamp()), rx(5, 0.14), roomDesign(5).y, F, 
 lamp(5, bathLamp, bathLamp.x, bathLamp.y + 17 * F);
 // Garden: a gate on the lawn left of the house leads to Way Home.
 /** Lawn kept in view beside the house when zoomed out (gate on the left, garden on the right). */
-const LAWN = 100;
+const LAWN = 170;
 const gateClosed = tex(drawGate(false));
 const gateOpen = tex(drawGate(true));
-const gate = place(gateClosed, HOUSE_X - 34, GROUND_Y + 10, F, furnFront);
+const gate = place(gateClosed, HOUSE_X - 34, GROUND_Y + 10, F);
 // ...and a garden patch on the right leads to the Garden.
-const patch = place(tex(drawPatch()), HOUSE_X + 200 * A + 34, GROUND_Y + 10, F, furnFront);
+const patch = place(tex(drawPatch()), HOUSE_X + 200 * A + 34, GROUND_Y + 10, F);
 
 // The tub front is drawn in front of critters but must not steal their touches;
 // the tub back (behind critters) takes taps for the whole tub instead.
@@ -528,10 +562,11 @@ tappable(ball, () => {
 
 // --- Critters
 
-type Spot = "floor" | "bed" | "sofa" | "tub";
+type Spot = "floor" | "bed" | "sofa" | "tub" | "yard";
 interface Place {
+  /** A room, or YARD for the lawn beside the house. */
   room: number;
-  /** Position across the room, 0 (left) to 1 (right); survives layout changes. */
+  /** Position across the room, 0 (left) to 1 (right); survives layout changes. In the yard, the world x. */
   fx: number;
   spot: Spot;
 }
@@ -540,6 +575,17 @@ interface Critter {
   sprite: CritterSprite;
   place: Place;
   sleeping: boolean;
+  /** A stroll in progress (see wandering). */
+  walk?: Walk | null;
+}
+interface Walk {
+  to: Place;
+  from: XY;
+  dest: XY;
+  t: number;
+  dur: number;
+  /** Someone to say hi to on arrival. */
+  buddy: Critter | null;
 }
 
 const PLACES_KEY = `${GAME_ID}:places2`;
@@ -569,6 +615,31 @@ function savePlaces() {
   save(PLACES_KEY, out);
 }
 
+/** The lawn beside the house, left and right of it. */
+const YARD = -1;
+const YARD_FEET = GROUND_Y + 34;
+const HOUSE_R = HOUSE_X + 200 * A;
+/** Keep yard critters on the visible lawn and out of the house's footprint. */
+function yardX(x: number): number {
+  const edge = C * 22;
+  x = Math.max(HOUSE_X - LAWN + edge, Math.min(HOUSE_R + LAWN - edge, x));
+  if (x > HOUSE_X - edge && x < HOUSE_R + edge) x = x - HOUSE_X < HOUSE_R - x ? HOUSE_X - edge : HOUSE_R + edge;
+  return x;
+}
+
+/** The nearest yard spot to x that isn't on top of another critter out there. */
+function freeYardX(c: Critter, x: number): number {
+  const others = critters.filter((o) => o !== c && o.place.room === YARD).map((o) => o.place.fx);
+  if (winter) others.push(SNOWMAN_X); // keep the snowman in view
+  const gap = C * 30;
+  for (let d = 0; d < 400; d += 12)
+    for (const cand of [x + d, x - d]) {
+      const fx = yardX(cand);
+      if (others.every((o) => Math.abs(o - fx) >= gap)) return fx;
+    }
+  return yardX(x);
+}
+
 const margin = (room: number) => (C * 26) / roomDesign(room).w;
 /** The tub front hides anyone standing behind it, so the bathroom floor there is off-limits. */
 const tubSpan = () => {
@@ -577,6 +648,7 @@ const tubSpan = () => {
   return [(TUB_X - half - r.x) / r.w, (TUB_X + half - r.x) / r.w] as const;
 };
 function clampFx(room: number, f: number, spot: Spot = "floor"): number {
+  if (room === YARD) return yardX(f);
   let x = Math.max(margin(room), Math.min(1 - margin(room), f));
   if (room === 5 && spot === "floor") {
     const [a, b] = tubSpan();
@@ -591,13 +663,16 @@ function feetY(p: Place): number {
   if (p.spot === "bed") return BED_STAND;
   if (p.spot === "sofa") return SOFA_STAND;
   if (p.spot === "tub") return tubTop + 6 * C; // sits high enough that eyes and mouth clear the foam
+  if (p.spot === "yard") return YARD_FEET;
   return S[p.room];
 }
 
-const targetPos = (p: Place): [number, number] => [rx(p.room, p.fx), feetY(p) - CENTER_ABOVE_FEET];
+const targetPos = (p: Place): [number, number] => [p.room === YARD ? p.fx : rx(p.room, p.fx), feetY(p) - CENTER_ABOVE_FEET];
 
 const validPlace = (p: Place | undefined): p is Place =>
-  !!p && p.room >= 0 && p.room < ROOM_COUNT && typeof p.fx === "number" && ["floor", "bed", "sofa", "tub"].includes(p.spot);
+  !!p &&
+  typeof p.fx === "number" &&
+  (p.room === YARD ? p.spot === "yard" : p.room >= 0 && p.room < ROOM_COUNT && ["floor", "bed", "sofa", "tub"].includes(p.spot));
 
 /**
  * A free floor spot for a critter without a saved place: the emptiest room
@@ -646,6 +721,7 @@ function makeDraggable(c: Critter) {
         floatHearts(fx, s.x, s.y - 40, { count: 1, scale: 1.6 });
         return false;
       }
+      stopStroll(c);
       const p = toWorld(rootP);
       offset = { x: s.x - p.x, y: s.y - p.y };
       moved = 0;
@@ -728,6 +804,9 @@ function drop(c: Critter, p: XY) {
   } else if (inBox(p, slide, 8)) {
     next = { room: 4, fx: fxAt(4, slide.x + SLIDE_END[0] * F + 26), spot: "floor" };
     viaSlide = true;
+  } else if (p.x < HOUSE_X - 4 || p.x > HOUSE_R + 4 || p.y > GROUND_Y + 20) {
+    // Out on the lawn.
+    next = { room: YARD, fx: freeYardX(c, p.x), spot: "yard" };
   } else {
     const room = roomAt(p);
     next = { room, fx: fxAt(room, p.x), spot: "floor" };
@@ -865,6 +944,101 @@ function tickFriends(dt: number) {
   if (pairs.length) snuggle(...pairs[Math.floor(Math.random() * pairs.length)]);
 }
 
+// --- Wandering: now and then a free critter strolls somewhere on its own:
+// across its room, next door on the same floor, out into the yard from the
+// ground floor (or back in), or over to say hi to someone. Rare, so kids still
+// find critters where they left them.
+
+/** Not being handled, asleep, wishing or already busy. */
+const isFree = (c: Critter) =>
+  !dragging(c) && !c.sleeping && !c.walk && wish?.c !== c && (c.place.spot === "floor" || c.place.spot === "yard");
+
+function strollTarget(c: Critter): { to: Place; buddy: Critter | null } {
+  const p = c.place;
+  const sameArea = critters.filter((o) => o !== c && o.place.room === p.room && (o.place.spot === "floor" || o.place.spot === "yard"));
+  const roll = Math.random();
+  // Say hi: stand next to someone in the same room or yard.
+  if (sameArea.length && roll < 0.35) {
+    const buddy = sameArea[Math.floor(Math.random() * sameArea.length)];
+    const side = buddy.sprite.x > c.sprite.x ? -1 : 1;
+    const x = buddy.sprite.x + side * C * 30;
+    if (p.room === YARD) return { to: { room: YARD, fx: yardX(x), spot: "yard" }, buddy };
+    return { to: { room: p.room, fx: fxAt(p.room, x), spot: "floor" }, buddy };
+  }
+  if (p.room === YARD) {
+    // Back inside, through the nearest ground-floor room, or a little walk on the lawn.
+    if (roll < 0.6) {
+      const room = p.fx < HOUSE_X ? 4 : 5;
+      return { to: { room, fx: clampFx(room, p.fx < HOUSE_X ? 0.15 : 0.85), spot: "floor" }, buddy: null };
+    }
+    return { to: { room: YARD, fx: yardX(p.fx + rand(-120, 120)), spot: "yard" }, buddy: null };
+  }
+  // Ground floor: sometimes out into the yard on that side.
+  if ((p.room === 4 || p.room === 5) && roll < 0.55) {
+    const x = p.room === 4 ? HOUSE_X - rand(40, LAWN - 30) : HOUSE_R + rand(40, LAWN - 30);
+    return { to: { room: YARD, fx: freeYardX(c, x), spot: "yard" }, buddy: null };
+  }
+  // Next door on the same floor (rooms come in left/right pairs).
+  if (roll < 0.7) {
+    const room = p.room ^ 1;
+    return { to: { room, fx: clampFx(room, rand(0.2, 0.8)), spot: "floor" }, buddy: null };
+  }
+  return { to: { room: p.room, fx: clampFx(p.room, p.fx + rand(-0.35, 0.35)), spot: "floor" }, buddy: null };
+}
+
+function startStroll(c: Critter) {
+  const { to, buddy } = strollTarget(c);
+  const [x, y] = targetPos(to);
+  const from = { x: c.sprite.x, y: c.sprite.y };
+  const dist = Math.hypot(x - from.x, y - from.y);
+  if (dist < 20) return;
+  c.walk = { to, from, dest: { x, y }, t: 0, dur: dist / 70, buddy };
+  c.sprite.react("happy", 500);
+}
+
+/** Picked up mid-stroll: it stays where it is now (snapped onto that room's floor or the lawn). */
+function stopStroll(c: Critter) {
+  if (!c.walk) return;
+  const x = c.sprite.x;
+  c.walk = null;
+  if (x < HOUSE_X || x > HOUSE_R) c.place = { room: YARD, fx: yardX(x), spot: "yard" };
+  else {
+    const room = roomAt({ x, y: c.sprite.y });
+    c.place = { room, fx: fxAt(room, x), spot: "floor" };
+  }
+  savePlaces();
+  const [tx, ty] = targetPos(c.place);
+  c.sprite.position.set(tx, ty);
+  c.sprite.zIndex = ty;
+}
+
+let wanderTimer = rand(8, 14);
+function tickWander(dt: number) {
+  for (const c of critters) {
+    const w = c.walk;
+    if (!w) continue;
+    w.t = Math.min(1, w.t + dt / w.dur);
+    const s = c.sprite;
+    // Little hops along the way.
+    const hop = Math.abs(Math.sin(w.t * w.dur * Math.PI * 2.2)) * 10;
+    s.position.set(w.from.x + (w.dest.x - w.from.x) * w.t, w.from.y + (w.dest.y - w.from.y) * w.t - hop);
+    s.zIndex = s.y;
+    if (w.t < 1) continue;
+    c.walk = null;
+    c.place = w.to;
+    savePlaces();
+    s.zIndex = w.dest.y;
+    const buddy = w.buddy;
+    if (buddy && !buddy.walk && !dragging(buddy) && Math.abs(buddy.sprite.x - s.x) < C * 60) snuggle(c, buddy);
+    else s.calm();
+  }
+  wanderTimer -= dt;
+  if (wanderTimer > 0) return;
+  wanderTimer = rand(12, 25);
+  const free = critters.filter(isFree);
+  if (free.length) startStroll(free[Math.floor(Math.random() * free.length)]);
+}
+
 // --- Wishes: about once a minute a critter dreams of something (a bath, a nap,
 // cake, the slide, music). Tapping the bubble shows where; doing it makes the
 // critter extra happy. Wishes fade quietly if nobody notices: never sad, never a chore.
@@ -895,7 +1069,7 @@ let wishTimer = 10; // seconds into a visit before the first wish: soon, kids ar
 
 function makeWish(forced?: { c?: Critter; kind?: WishKind }): boolean {
   endWish(false);
-  const awake = critters.filter((c) => !c.sleeping && !dragging(c));
+  const awake = critters.filter((c) => !c.sleeping && !dragging(c) && !c.walk);
   const c = forced?.c ?? awake[Math.floor(Math.random() * awake.length)];
   if (!c) return false;
   const kinds = (Object.keys(wishTargets) as WishKind[]).filter((k) => k !== "vacation" && !(k === "bath" && c.place.spot === "tub"));
@@ -1013,8 +1187,8 @@ function zoomTarget(room: number | null): { s: number; x: number; y: number } {
   if (room === null) {
     // Whole house plus a strip of lawn on each side, as big as the screen allows.
     const w = 200 * A + LAWN * 2;
-    // ...and a little lawn below so the gate's feet show.
-    const h = HOUSE_H * A + 30;
+    // ...and a little lawn below for critters playing in the yard.
+    const h = HOUSE_H * A + 64;
     const s = Math.min((v.width - 40) / w, (v.height - 30) / h);
     const cx = v.x + v.width / 2;
     const cy = v.y + 20 + (v.height - 30) / 2;
@@ -1227,6 +1401,7 @@ function startParty() {
   const basket = readBasket();
   if (partyOn || count(basket, FOODS) < PARTY_MIN_FOOD) return;
   partyOn = true;
+  for (const c of critters) c.walk = null;
   endWish(false);
   refreshPicnic();
   zoomTo(null);
@@ -1394,7 +1569,7 @@ const postcardLayer = new Container();
 furnBack.addChild(postcardLayer);
 function drawPostcards() {
   postcardLayer.removeChildren().forEach((c) => c.destroy());
-  getPostcards()
+  fridgeCards()
     .slice(-3)
     .forEach((pc, i) => {
       const s = new Sprite(tex(drawPostcardMini(pc.dest)));
@@ -1421,30 +1596,140 @@ function showPostcard(pc: Postcard) {
     view.destroy({ children: true });
   };
   blocker.on("pointertap", close);
-  const card = new Container();
-  card.addChild(panel(540, 380, palette.paper));
-  const scene = new Sprite(tex(drawDestination(pc.dest)));
-  scene.anchor.set(0.5);
-  scene.scale.set(8);
-  scene.position.set(-110, -30);
-  const pic = new CritterSprite(pc.look, 3.2);
-  pic.position.set(125, -20);
-  pic.react("happy", 0);
-  const name = label(pc.name.toUpperCase(), { fontSize: 52, fill: palette.pinkDark });
-  if (name.width > 480) name.scale.set(480 / name.width);
-  name.y = 130;
-  card.addChild(scene, pic, name);
+  const { card, pic } = postcardCard(pc);
+  const k = Math.min(1, (v.width - 40) / POSTCARD_W);
   card.position.set(v.x + v.width / 2, v.y + v.height / 2);
   card.eventMode = "static";
   card.on("pointertap", close);
   view.addChild(blocker, card);
   ui.addChild(view);
   postcardView = view;
-  card.scale.set(0.6);
-  void tween(260, (k) => card.scale.set(0.6 + 0.4 * ease.outBack(k)), ease.linear, card);
+  card.scale.set(0.6 * k);
+  void tween(260, (t) => card.scale.set(k * (0.6 + 0.4 * ease.outBack(t))), ease.linear, card);
   const tick = (tk: Ticker) => (pic.destroyed ? app.ticker.remove(tick) : pic.update(tk.deltaMS / 1000));
   app.ticker.add(tick);
   chirp(pc.look, pc.name, { happy: true });
+}
+
+// --- Mailbox: a vacation postcard arrives a little while after the critter
+// leaves. The flag pops up; tapping the mailbox takes the card out, shows it,
+// and it goes up on the fridge.
+
+const MAILBOX_X = HOUSE_X - 122;
+const mailboxDown = tex(drawMailbox(false));
+const mailboxUp = tex(drawMailbox(true));
+const mailbox = place(mailboxDown, MAILBOX_X, GROUND_Y + 12, F * 1.3);
+let mailUp = false;
+let mailTime = 0;
+
+function setMailFlag(up: boolean, announce: boolean) {
+  if (up === mailUp) return;
+  mailUp = up;
+  mailbox.texture = up ? mailboxUp : mailboxDown;
+  if (up && announce) {
+    boing(mailbox);
+    [880, 1175].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.14, type: "sine", volume: 0.09 }), i * 160));
+    sparkleBurst(fx, mailbox.x, mailbox.y - mailbox.height * 0.7, { count: 8, dist: 50, scale: 2.4 });
+  }
+}
+
+function checkMail(announce: boolean) {
+  setMailFlag(mailWaiting().length > 0, announce);
+}
+
+tappable(mailbox, () => {
+  const card = mailWaiting()[0];
+  boing(mailbox);
+  if (!card) return tone({ freq: 300, slideTo: 260, duration: 0.08, type: "triangle", volume: 0.06 });
+  openMail(card);
+  checkMail(false);
+  hidePortal();
+  // An envelope hops out of the box, then the card opens big.
+  const env = new Sprite(tex(drawEnvelope()));
+  env.anchor.set(0.5);
+  env.scale.set(F);
+  const x0 = mailbox.x - 10;
+  const y0 = mailbox.y - mailbox.height * 0.6;
+  env.position.set(x0, y0);
+  fx.addChild(env);
+  tone({ freq: 523, slideTo: 1047, duration: 0.2, type: "triangle", volume: 0.08 });
+  void tween(
+    450,
+    (k) => {
+      env.position.set(x0 + 30 * k, y0 - Math.sin(k * Math.PI) * 70 - 20 * k);
+      env.scale.set(F * (1 + k * 0.8));
+      env.rotation = k * 0.4;
+    },
+    ease.linear,
+    env,
+  ).then(() => {
+    env.destroy();
+    drawPostcards();
+    showPostcard(card);
+  });
+});
+checkMail(false);
+
+// --- Seasons: a snowman on the lawn in winter; in December a tree in the
+// nursery and twinkling lights along the roof.
+
+if (winter) {
+  const snowman = place(tex(drawSnowman()), SNOWMAN_X, GROUND_Y + 14, F * 1.3);
+  tappable(snowman, () => {
+    boing(snowman);
+    sparkleBurst(fx, snowman.x, snowman.y - snowman.height * 0.6, { count: 6, dist: 40, colors: [0xffffff, palette.sky], scale: 2.2 });
+    tone({ freq: 1047, slideTo: 1568, duration: 0.12, type: "sine", volume: 0.07 });
+  });
+}
+
+const roofLights = new Graphics();
+roofLights.eventMode = "none";
+const lightSpots: XY[] = [];
+if (isChristmasTime()) {
+  const tree = place(tex(drawXmasTree()), rx(1, 0.62), FLOOR(1), F);
+  tappable(tree, () => {
+    boing(tree);
+    sparkleBurst(fx, tree.x, tree.y - tree.height * 0.6, { count: 8, dist: 45, scale: 2.2 });
+    [1319, 1568, 2093].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.1, type: "sine", volume: 0.06 }), i * 90));
+  });
+  // Bulbs just inside the roof's two slopes (house pixels: (2,39) → (100,2) → (198,39)).
+  for (const [a, b] of [[[4, 39], [100, 4]], [[100, 4], [196, 39]]] as const) {
+    for (let i = 1; i < 12; i++) {
+      const k = i / 12;
+      lightSpots.push({ x: HOUSE_X + (a[0] + (b[0] - a[0]) * k) * A, y: HOUSE_Y + (a[1] + (b[1] - a[1]) * k + 2) * A });
+    }
+  }
+  furnBack.addChild(roofLights);
+}
+const BULBS = [palette.pink, palette.lemon, palette.sky, palette.mint];
+function drawRoofLights(step: number) {
+  roofLights.clear();
+  lightSpots.forEach((p, i) => {
+    const c = BULBS[(i + step) % BULBS.length];
+    if (isNight) roofLights.circle(p.x, p.y, 9).fill({ color: c, alpha: 0.35 });
+    roofLights.circle(p.x, p.y, 4.5).fill(c);
+  });
+}
+drawRoofLights(0);
+
+// The weather changes every few minutes (unless picked with ?weather=).
+let weatherTimer = rand(180, 360);
+let lightStep = 0;
+let lightTime = 0;
+function tickSeason(dt: number) {
+  weather.update(dt);
+  if (weather.kind !== skyWeather) {
+    skyWeather = weather.kind;
+    drawSky();
+  }
+  if (!forcedWeather && (weatherTimer -= dt) <= 0) {
+    weatherTimer = rand(180, 360);
+    weather.set(pickWeather(SEASON, weather.kind));
+  }
+  if (lightSpots.length && (lightTime += dt) > 0.6) {
+    lightTime = 0;
+    drawRoofLights(++lightStep);
+  }
 }
 
 // --- Start
@@ -1484,7 +1769,16 @@ app.ticker.add((ticker: Ticker) => {
   if (!partyOn) {
     tickFriends(dt);
     tickWish(dt);
+    tickWander(dt);
   }
+  tickSeason(dt);
+  // Check for new mail now and then; a raised flag wiggles to be noticed.
+  mailTime += dt;
+  if (mailTime > 1) {
+    mailTime = 0;
+    checkMail(true);
+  }
+  mailbox.rotation = mailUp ? Math.sin(now / 160) * 0.04 * Math.max(0, Math.sin(now / 900)) : 0;
   if (picnic.visible && Math.random() < dt * 0.8) sparkleBurst(fx, picnic.x + rand(-30, 30), picnic.y - rand(30, 70), { count: 1, dist: 10, scale: 2 });
   eggT += dt * 16;
   eggWobble *= Math.pow(0.05, dt);
@@ -1545,6 +1839,13 @@ if (import.meta.env.DEV) {
     foods: () => partyFoods.map((f) => ({ kind: f.kind, ...screen(f.sprite.x, f.sprite.y) })),
     picnic: () => (picnic.visible ? screen(picnic.x, picnic.y - 30) : null),
     postcards: () => postcardLayer.children.map((c) => screen(c.x, c.y)),
+    stroll: (id: string) => {
+      const c = critters.find((k) => k.owned.id === id)!;
+      startStroll(c);
+      return c.walk ? { to: c.walk.to, buddy: c.walk.buddy?.owned.id ?? null } : null;
+    },
+    place: (id: string) => critters.find((k) => k.owned.id === id)!.place,
+    mailbox: () => ({ ...screen(mailbox.x, mailbox.y - mailbox.height / 2), up: mailUp }),
     get vase() {
       return [...vaseFlowers];
     },

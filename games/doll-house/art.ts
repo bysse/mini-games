@@ -570,3 +570,65 @@ export function drawPostcardMini(dest: "beach" | "snow" | "camping"): PixelArt {
   a.rect(9, 5, 2, 1, palette.inkSoft).rect(9, 7, 2, 1, palette.inkSoft);
   return a;
 }
+
+/** Mailbox on a post, 24×32, side view: a rounded box with a flag that's up when mail has come. */
+export function drawMailbox(flagUp: boolean): PixelArt {
+  const a = new PixelArt(24, 32);
+  const box = palette.sky;
+  a.rect(9, 16, 4, 16, wood); // post
+  a.rect(2, 5, 17, 12, box); // box
+  a.ellipse(10.5, 6, 8.5, 4, box);
+  a.outline();
+  a.rect(10, 17, 1, 14, light(wood, 0.4));
+  a.rect(3, 7, 15, 2, light(box, 0.4), onlyOn(box)); // shine
+  a.rect(1, 6, 3, 11, dark(box, 0.25)); // door at the front
+  a.rect(5, 12, 4, 2, white, onlyOn(box)).rect(5, 12, 1, 2, palette.pink, onlyOn(box)); // little heart-ish label
+  // Flag on the far side.
+  const flag = palette.pinkDark;
+  if (flagUp) {
+    a.rect(19, 2, 2, 11, ink).rect(21, 2, 3, 4, ink);
+    a.rect(20, 3, 1, 9, flag).rect(21, 3, 2, 2, flag);
+  } else {
+    a.rect(18, 11, 6, 3, ink);
+    a.rect(19, 12, 4, 1, flag);
+  }
+  return a;
+}
+
+/** An envelope, 14×10, for mail flying out of the mailbox. */
+export function drawEnvelope(): PixelArt {
+  const a = new PixelArt(14, 10);
+  a.rect(0, 0, 14, 10, 0xfff0c8);
+  a.outline();
+  a.line(1, 1, 7, 6, palette.inkSoft).line(12, 1, 7, 6, palette.inkSoft);
+  a.rect(9, 6, 3, 2, palette.pink);
+  return a;
+}
+
+/** Snowman for the winter lawn, 20×28. */
+export function drawSnowman(): PixelArt {
+  const a = new PixelArt(20, 28);
+  a.circle(10, 20, 7.5, white).circle(10, 9, 5.5, white);
+  a.rect(5, 2, 10, 2, ink).rect(7, 0, 6, 3, ink); // hat
+  a.outline();
+  a.rect(5, 2, 10, 1, palette.pinkDark).rect(7, 0, 6, 2, dark(ink, 0)).rect(7, 1, 6, 1, palette.pinkDark);
+  a.set(8, 8, ink).set(12, 8, ink).rect(10, 10, 3, 1, 0xff9a3c);
+  a.rect(5, 14, 10, 2, palette.pink); // scarf
+  a.rect(12, 15, 2, 4, palette.pink);
+  a.set(10, 19, ink).set(10, 22, ink);
+  a.rect(4, 13, 1, 1, light(palette.sky, 0.5)).rect(14, 18, 1, 1, light(palette.sky, 0.5));
+  return a;
+}
+
+/** Little Christmas tree for the nursery, 18×28, with baubles and a star. */
+export function drawXmasTree(): PixelArt {
+  const a = new PixelArt(18, 28);
+  const green = 0x4fae7a;
+  a.poly([[9, 3], [2, 12], [16, 12]], green).poly([[9, 7], [1, 18], [17, 18]], green).poly([[9, 11], [0, 23], [18, 23]], green);
+  a.rect(7, 23, 4, 4, 0x9a6a3a);
+  a.outline();
+  a.rect(5, 24, 8, 4, palette.pinkDark).rect(5, 24, 8, 1, dark(palette.pinkDark, 0.2)); // pot
+  for (const [x, y, c] of [[7, 10, palette.pink], [11, 13, palette.lemon], [6, 16, palette.sky], [12, 18, palette.pink], [8, 20, palette.lemon], [4, 21, palette.lavender], [14, 21, palette.sky]] as const) a.set(x, y, c).set(x + 1, y, c);
+  a.rect(8, 0, 2, 3, palette.lemon).set(7, 1, palette.lemon).set(10, 1, palette.lemon);
+  return a;
+}

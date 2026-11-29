@@ -192,3 +192,16 @@ export function drawPackIcon(): PixelArt {
   a.rect(1, 17, 3, 3, palette.lemon).rect(30, 17, 3, 3, palette.lemon);
   return a;
 }
+
+/** A postage stamp with the trip's picture, perforated edges, 34×34. */
+export function drawStamp(d: Destination): PixelArt {
+  const a = new PixelArt(34, 34);
+  a.rect(1, 1, 32, 32, white);
+  // Perforation: bite every other pixel out of the edge.
+  for (let i = 2; i < 32; i += 3) a.clear(i, 1).clear(1, i).clear(i, 32).clear(32, i);
+  const bg = { beach: light(palette.sky, 0.2), snow: light(palette.lavender, 0.2), camping: light(palette.mint, 0.25) }[d];
+  a.rect(4, 4, 26, 26, bg);
+  a.stamp(drawDestination(d), 5, 5);
+  a.outline();
+  return a;
+}
