@@ -21,7 +21,7 @@ import { artTexture } from "@shared/pixel";
 import type { PixelArt } from "@shared/pixel-draw";
 import { rand } from "@shared/random";
 import { tone } from "@shared/sound";
-import { babble, sayName } from "@shared/voice";
+import { babble, chirp } from "@shared/voice";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { IconButton, label, panel, toast } from "@shared/ui";
@@ -173,7 +173,7 @@ function newName() {
   while (n === name) n = randomName();
   name = n;
   drawName();
-  sayName(look, name);
+  chirp(look, name);
   void tween(220, (t) => nameTag.scale.set(0.8 + 0.2 * t), ease.outBack, nameTag);
   void tween(300, (t) => (reroll.rotation = t * Math.PI * 2), ease.outQuad, reroll);
 }
@@ -359,7 +359,7 @@ function save() {
   hearts(PREVIEW.x, PREVIEW.y - 40, 8);
   burst(PREVIEW.x, PREVIEW.y - 40, 10, palette.lemon);
   confettiRain(fx, game.view);
-  sayName(look, savedName, { greeting: true });
+  chirp(look, savedName, { happy: true });
   void toast(fx, text.saved(savedName.toUpperCase()), PREVIEW.x, PREVIEW.y - 220, { color: palette.lemon, ms: 1100 }).then(() => {
     // Next critter gets a fresh name (an edited critter keeps its own).
     if (!editing) {

@@ -13,7 +13,7 @@ import { heartTexture, sparkleTexture } from "@shared/effects";
 import type { PixelArt } from "@shared/pixel-draw";
 import { pick, rand } from "@shared/random";
 import { tone } from "@shared/sound";
-import { sayName } from "@shared/voice";
+import { chirp } from "@shared/voice";
 import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
@@ -186,7 +186,7 @@ const plate = new Container();
 // Tap the name plate to hear the critter say its name.
 plate.eventMode = "static";
 plate.cursor = "pointer";
-plate.on("pointertap", () => sayName(critters[index].look, critters[index].name));
+plate.on("pointertap", () => chirp(critters[index].look, critters[index].name));
 plate.position.set(CX, RIM_Y + 92);
 front.addChild(tubFront, paws, duck, plate);
 
@@ -731,7 +731,7 @@ const arrows = [-1, 1].map((dir) => {
     index = (index + dir + critters.length) % critters.length;
     setupCritter();
     startCare();
-    sayName(critters[index].look, critters[index].name);
+    chirp(critters[index].look, critters[index].name);
   }, { size: 120, iconScale: 5, color: palette.paper });
   b.position.set(CX + dir * 372, CY + 20);
   hud.addChild(b);

@@ -43,7 +43,7 @@ games/<id>/art.ts       pixel art for the game
 | `effects.ts`      | Shared juice: `floatHearts`, `sparkleBurst`, `pixelBurst`, `confettiRain`, heart/sparkle art |
 | `collection.ts`   | The player's critters, shared by all games (hatched, made, cared for)       |
 | `nav.ts`          | Links between games: `gameHref(id, { critter, from })`, `?critter=`, back button returns to the calling game |
-| `voice.ts`        | Critter voices: `sayName(look, name)` – a babble chirp plus the tablet's text-to-speech in the critter's own pitch; `babble(look)` |
+| `voice.ts`        | Critter voices: `chirp(look, name)` – each critter's signature tune (one note per name syllable, species range, stable per critter); `babble(look)` giggles |
 | `drag.ts`         | `draggable()` one-finger dragging in design coordinates                      |
 | `i18n.ts`         | `strings({ en, sv })`, shared `common` strings, language persisted from the overview switch |
 | `ui.ts`           | `label()`, `panel()`, `button()`, `IconButton`, `messageCard()`, `toast()` in the retro style |
@@ -61,7 +61,9 @@ games/<id>/art.ts       pixel art for the game
 - **Egg Hatchery** – pick an egg, tap and rub it warm until it cracks; the critter that hatches joins your album.
 - **Face Maker** – build a critter from parts with picture-only choices and save it to the collection.
 - **Critter Spa** – soap, shower, towel, brush and feed a critter from the collection.
-- **Doll House** – the collection's home: six rooms on three floors (bedroom, nursery, living room, kitchen, playroom, bathroom); tap a room to zoom in, arrows walk between rooms. Drag critters onto the bed, sofa, slide or into the tub; day/night, lamps, radio dance, fridge and stove. The tub opens the Spa, the mirror opens Face Maker (editing that critter), the nest opens Egg Hatchery, and Back returns to the house.
+- **Doll House** – the collection's home: six rooms on three floors (bedroom, nursery, living room, kitchen, playroom, bathroom); tap a room to zoom in, arrows walk between rooms. Drag critters onto the bed, sofa, slide or into the tub; day/night, lamps, radio dance, fridge and stove. The tub opens the Spa, the mirror opens Face Maker (editing that critter), the nest opens Egg Hatchery, the playroom toy box opens Bubble Pop and Critter Match, the stove opens the Critter Café (with the critter dropped on it as the first customer), and Back returns to the house. Critters left side by side snuggle; about once a minute one shows a wish bubble — bath, nap, cake, slide or music — that fades quietly after 40 s if nobody grants it.
+- **Way Home** – guide a critter through a hedge maze to its house: it walks along the paths towards your finger. Mazes grow over 15 levels from 4×3 to 18×12 (and turn to fit a portrait tablet); hearts wait in dead ends as treats.
+- **Critter Café** – critters come to the counter with an order in a thought bubble (sandwich, cake or ice cream); tap the ingredients in the right order to stack it. Wrong layers slide off, the next layer pulses, a stuck kid gets a hint. Orders grow from 1 to 4 fillings; coins fill a tip jar.
 
 ## Art style
 

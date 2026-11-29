@@ -5,6 +5,9 @@ import { drawEgg, eggFor } from "../games/egg-hatchery/art";
 import { drawCritter } from "./shared/critter";
 import { drawSpaIcon } from "../games/critter-spa/art";
 import { drawHouseIcon } from "../games/doll-house/art";
+import { drawWayHomeIcon } from "../games/way-home/art";
+import { drawCafeIcon } from "../games/critter-cafe/art";
+import { Maze } from "../games/way-home/maze";
 import type { Localized } from "./shared/i18n";
 import type { PixelColors } from "./shared/pixel-canvas";
 import { palette } from "./shared/theme";
@@ -106,5 +109,30 @@ export const games: GameInfo[] = [
     },
     icon: bubbleIcon,
     color: palette.sky,
+  },
+  {
+    id: "way-home",
+    title: { en: "Way Home", sv: "Hitta hem" },
+    description: {
+      en: "Guide a critter through the maze to its home!",
+      sv: "Hjälp djuret genom labyrinten hem!",
+    },
+    icon: () => {
+      // Same little maze every time.
+      let s = 12345;
+      const m = new Maze(3, 3, () => ((s = (s * 16807) % 2147483647) / 2147483647));
+      return drawWayHomeIcon(m, m.furthest({ x: 0, y: 0 })).toCanvas();
+    },
+    color: palette.mint,
+  },
+  {
+    id: "critter-cafe",
+    title: { en: "Critter Café", sv: "Djurkaféet" },
+    description: {
+      en: "Make the food each critter wishes for, layer by layer!",
+      sv: "Gör maten som djuren önskar sig, lager för lager!",
+    },
+    icon: () => drawCafeIcon().toCanvas(),
+    color: palette.peach,
   },
 ];

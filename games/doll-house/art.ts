@@ -435,3 +435,54 @@ export function drawArrowIcon(): PixelArt {
   a.outline();
   return a;
 }
+
+/** Toy box for the playroom, 26×22; open shows a bubble wand and cards peeking out. */
+export function drawToyBox(open = false): PixelArt {
+  const a = new PixelArt(26, 22);
+  const body = palette.peach;
+  const lid = palette.pink;
+  if (open) {
+    a.rect(2, 0, 22, 3, lid); // lid tipped back
+    a.circle(8, 7.5, 4.5, light(palette.sky, 0.3)); // bubble
+    a.poly([[14, 3], [21, 2], [22, 11], [15, 12]], palette.lemon); // card
+  }
+  a.rect(1, 9, 24, 13, body);
+  if (!open) a.roundRect(0, 5, 26, 5, 1, lid);
+  a.outline();
+  a.rect(1, 9, 24, 1, dark(body, 0.2));
+  if (open) {
+    a.set(6, 5, white).set(6, 6, white);
+    a.grid(16, 5, ["p.p", "ppp", ".p."], { p: palette.pink });
+  } else {
+    a.rect(2, 6, 1, 2, light(lid, 0.5));
+    a.rect(11, 9, 4, 3, palette.lemon); // latch
+  }
+  // Star on the front.
+  a.grid(10, 14, ["..s..", "sssss", ".sss.", "s...s"], { s: palette.lemon });
+  a.rect(2, 11, 1, 8, light(body, 0.5));
+  return a;
+}
+
+/** Two memory cards, the Critter Match portal icon, 26×26. */
+export function drawCards(): PixelArt {
+  const a = new PixelArt(26, 26);
+  a.poly([[2, 6], [13, 3], [17, 20], [6, 23]], palette.lavender);
+  a.poly([[10, 4], [22, 6], [20, 24], [8, 22]], palette.paper);
+  a.outline();
+  a.grid(4, 11, ["k.k", "kkk", ".k."], { k: light(palette.lavender, 0.5) });
+  a.grid(12, 11, [".pp.pp.", "ppppppp", "ppppppp", ".ppppp.", "..ppp..", "...p..."], { p: palette.pink });
+  return a;
+}
+
+/** Thought bubble for a critter's wish, 32×28; the tail points down-left. */
+export function drawThought(): PixelArt {
+  const a = new PixelArt(32, 28);
+  a.ellipse(18, 11.5, 13.5, 10.5, white);
+  a.circle(6.5, 22.5, 2.6, white);
+  a.circle(2.5, 26, 1.6, white);
+  a.outline();
+  a.rect(9, 5, 3, 1, light(palette.sky, 0.5)).rect(8, 6, 1, 2, light(palette.sky, 0.5));
+  return a;
+}
+/** Centre of the thought bubble's cloud, in art pixels. */
+export const THOUGHT_CENTER: [number, number] = [18, 11.5];

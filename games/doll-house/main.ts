@@ -12,13 +12,15 @@ import { gameHref } from "@shared/nav";
 import { artTexture } from "@shared/pixel";
 import { rand } from "@shared/random";
 import { tone } from "@shared/sound";
-import { sayName } from "@shared/voice";
+import { chirp } from "@shared/voice";
 import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { IconButton, toast } from "@shared/ui";
 import { drawSpaIcon, drawTubBack, drawTubFront, TUB_FOAM, TUB_W } from "../critter-spa/art";
 import { drawEgg, drawNestBack, drawNestFront, eggFor } from "../egg-hatchery/art";
+import { drawBubble } from "../bubble-pop/art";
+import { drawCafeIcon } from "../critter-cafe/art";
 import {
   A,
   BED_TOP,
@@ -28,6 +30,7 @@ import {
   drawBed,
   drawBlocks,
   drawCake,
+  drawCards,
   drawCeilingLamp,
   drawFloorLamp,
   drawFridge,
@@ -45,6 +48,8 @@ import {
   drawStove,
   drawSun,
   drawTable,
+  drawThought,
+  drawToyBox,
   drawVanity,
   drawZ,
   F,
@@ -57,6 +62,7 @@ import {
   SLIDE_TOP,
   SOFA_SEAT,
   standY,
+  THOUGHT_CENTER,
 } from "./art";
 
 const GAME_ID = "doll-house";
@@ -253,10 +259,13 @@ const cake = place(tex(drawCake()), table.x, table.y - 18 * F + 4, F * 0.9);
 const kitchenLamp = place(tex(drawCeilingLamp(palette.lemon)), rx(3, 0.72), roomDesign(3).y, F, furnBack, 0);
 lamp(3, kitchenLamp, kitchenLamp.x, kitchenLamp.y + 17 * F);
 
-// 4 Playroom: slide, ball, plant, lamp.
+// 4 Playroom: slide, ball, toy box (opens Bubble Pop and Critter Match), plant, lamp.
 const slide = place(tex(drawSlide()), rx(4, 0.3), FLOOR(4), F);
-const ball = place(tex(drawBall()), rx(4, 0.62), FLOOR(4), F);
-const plant = place(tex(drawPlant()), rx(4, 0.92), FLOOR(4), F * 0.8);
+const toyClosed = tex(drawToyBox(false));
+const toyOpen = tex(drawToyBox(true));
+const toyBox = place(toyClosed, rx(4, 0.765), FLOOR(4), F);
+const ball = place(tex(drawBall()), rx(4, 0.58), FLOOR(4), F);
+const plant = place(tex(drawPlant()), rx(4, 0.935), FLOOR(4), F * 0.8);
 const playLamp = place(tex(drawCeilingLamp(palette.lavender)), rx(4, 0.62), roomDesign(4).y, F, furnBack, 0);
 lamp(4, playLamp, playLamp.x, playLamp.y + 17 * F);
 
@@ -315,17 +324,29 @@ const defaultLook: CritterLook = {
   pattern: "none",
 };
 
-function showPortal(icon: Texture, iconScale: number, x: number, y: number, href: string) {
+interface PortalTarget {
+  icon: Texture;
+  iconScale: number;
+  href: string;
+}
+
+/** Big round button(s) over a piece of furniture; several targets sit side by side. */
+function showPortal(x: number, y: number, ...targets: PortalTarget[]) {
   hidePortal();
   const c = new Container();
-  const go = () => {
-    tone({ freq: 660, slideTo: 1320, duration: 0.18, type: "square", volume: 0.07 });
-    location.href = href;
-  };
-  const btn = new IconButton(icon, go, { size: 120, iconScale, color: palette.lemon });
-  const arrow = new IconButton(goArrow, go, { size: 56, iconScale: 2, color: palette.pink });
-  arrow.position.set(58, 40);
-  c.addChild(btn, arrow);
+  const gap = 160;
+  targets.forEach(({ icon, iconScale, href }, i) => {
+    const go = () => {
+      tone({ freq: 660, slideTo: 1320, duration: 0.18, type: "square", volume: 0.07 });
+      location.href = href;
+    };
+    const btn = new IconButton(icon, go, { size: 120, iconScale, color: palette.lemon });
+    const arrow = new IconButton(goArrow, go, { size: 56, iconScale: 2, color: palette.pink });
+    const bx = (i - (targets.length - 1) / 2) * gap;
+    btn.x = bx;
+    arrow.position.set(bx + 58, 40);
+    c.addChild(btn, arrow);
+  });
   c.position.set(x, y);
   c.scale.set(0);
   fx.addChild(c);
@@ -345,16 +366,36 @@ function hidePortal() {
 const from = { from: GAME_ID };
 const lookOf = (c?: Critter) => c?.owned.look ?? critters[0]?.owned.look ?? defaultLook;
 const spaPortal = (c?: Critter) =>
-  showPortal(Texture.from(drawSpaIcon(lookOf(c))), 2.4, TUB_X, roomDesign(5).y + 40, gameHref("critter-spa", { ...from, critter: c?.owned.id }));
+  showPortal(TUB_X, roomDesign(5).y + 40, {
+    icon: Texture.from(drawSpaIcon(lookOf(c))),
+    iconScale: 2.4,
+    href: gameHref("critter-spa", { ...from, critter: c?.owned.id }),
+  });
 const mirrorPortal = (c?: Critter) =>
+  showPortal(vanity.x - 20, roomDesign(0).y + 40, {
+    icon: critterTexture({ ...lookOf(c), accessory: c ? c.owned.look.accessory : "crown" }),
+    iconScale: 1.9,
+    href: gameHref("face-maker", { ...from, critter: c?.owned.id }),
+  });
+const nestPortal = () => showPortal(nestEgg.x, roomDesign(1).y + 40, { icon: tex(drawEgg(nestLook, 1)), iconScale: 2.2, href: gameHref("egg-hatchery", from) });
+const cafePortal = (c?: Critter) =>
+  showPortal(stove.x, roomDesign(3).y + 40, { icon: tex(drawCafeIcon()), iconScale: 2.2, href: gameHref("critter-cafe", { ...from, critter: c?.owned.id }) });
+let toyTimer = 0;
+const toyPortal = () => {
+  toyBox.texture = toyOpen;
+  boing(toyBox);
+  tone({ freq: 392, slideTo: 784, duration: 0.15, type: "triangle", volume: 0.08 });
+  clearTimeout(toyTimer);
+  toyTimer = window.setTimeout(() => {
+    if (!toyBox.destroyed) toyBox.texture = toyClosed;
+  }, 2500);
   showPortal(
-    critterTexture({ ...lookOf(c), accessory: c ? c.owned.look.accessory : "crown" }),
-    1.9,
-    vanity.x - 20,
-    roomDesign(0).y + 40,
-    gameHref("face-maker", { ...from, critter: c?.owned.id }),
+    rx(4, 0.62),
+    roomDesign(4).y + 40,
+    { icon: tex(drawBubble(palette.sky)), iconScale: 2, href: gameHref("bubble-pop", from) },
+    { icon: tex(drawCards()), iconScale: 3, href: gameHref("critter-match", from) },
   );
-const nestPortal = () => showPortal(tex(drawEgg(nestLook, 1)), 2.2, nestEgg.x, roomDesign(1).y + 40, gameHref("egg-hatchery", from));
+};
 
 let eggWobble = 0;
 let eggT = 0;
@@ -363,6 +404,7 @@ const wobbleEgg = (a: number) => (eggWobble = Math.max(eggWobble, a));
 tappable(tubBack, () => (boing(tubFront), spaPortal()));
 tappable(vanity, () => (boing(vanity), mirrorPortal()));
 tappable(nestEgg, () => (wobbleEgg(0.3), nestPortal()));
+tappable(toyBox, toyPortal);
 tappable(blocks, () => {
   boing(blocks);
   [523, 659, 784].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.07, type: "square", volume: 0.05 }), i * 70));
@@ -389,6 +431,7 @@ function roomReact(room: number, react: (c: Critter) => void) {
 const munch = (c: Critter) => {
   c.sprite.react("munch", 900);
   floatHearts(fx, c.sprite.x, c.sprite.y - 30, { scale: 1.5 });
+  grantWish(c, "eat");
 };
 
 tappable(cake, () => {
@@ -411,6 +454,7 @@ tappable(stove, () => {
   boing(stove);
   for (let i = 0; i < 5; i++) setTimeout(() => floatSprite(puffTex, stove.x + rand(-12, 12), stove.y - 34 * F, F * 0.8), i * 120);
   [262, 330, 262].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.05, type: "sine", volume: 0.1 }), i * 90));
+  cafePortal();
 });
 
 let ballBusy = false;
@@ -419,7 +463,7 @@ tappable(ball, () => {
   ballBusy = true;
   const y0 = ball.y;
   const x0 = ball.x;
-  const dir = ball.x > rx(4, 0.6) ? -1 : 1;
+  const dir = ball.x > rx(4, 0.5) ? -1 : 1; // rolls between the slide and the toy box
   tone({ freq: 400, slideTo: 700, duration: 0.1, type: "square", volume: 0.06 });
   void tween(
     1100,
@@ -613,6 +657,15 @@ function drop(c: Critter, p: XY) {
   } else if (inBox(p, vanity, 16)) {
     next = { room: 0, fx: fxAt(0, vanity.x - vanity.width * 0.9), spot: "floor" };
     after = () => mirrorPortal(c);
+  } else if (inBox(p, stove, 8)) {
+    next = { room: 3, fx: fxAt(3, stove.x + stove.width * 0.9), spot: "floor" };
+    after = () => cafePortal(c);
+  } else if (inBox(p, table, 8) || inBox(p, cake, 8)) {
+    next = { room: 3, fx: fxAt(3, table.x), spot: "floor" };
+    after = () => (boing(cake), munch(c));
+  } else if (inBox(p, toyBox, 8)) {
+    next = { room: 4, fx: fxAt(4, toyBox.x - toyBox.width * 0.85), spot: "floor" };
+    after = toyPortal;
   } else if (inBox(p, slide, 8)) {
     next = { room: 4, fx: fxAt(4, slide.x + SLIDE_END[0] * F + 26), spot: "floor" };
     viaSlide = true;
@@ -634,6 +687,11 @@ function drop(c: Critter, p: XY) {
     }
     if (next.spot === "tub") sparkleBurst(fx, tx, ty - 6, { count: 6, dist: 50, colors: [palette.sky, palette.paper], scale: 2.4 });
     after?.();
+    if (next.spot === "tub") grantWish(c, "bath");
+    if (next.spot === "bed") grantWish(c, "sleep");
+    if (viaSlide) grantWish(c, "slide");
+    const friend = friendOf(c);
+    if (friend) setTimeout(() => snuggle(c, friend), 350);
   };
   const sx = s.x;
   const sy = s.y;
@@ -662,7 +720,7 @@ function tapCritter(c: Critter) {
   c.sprite.react("happy", 700);
   void c.sprite.hop(22);
   floatHearts(fx, c.sprite.x, c.sprite.y - 40, { count: 2, spread: 16, scale: 1.6 });
-  sayName(c.owned.look, c.owned.name);
+  chirp(c.owned.look, c.owned.name);
   const at = toRoot(c.sprite.x, c.sprite.y - 30 * C);
   void toast(ui, text.hi(c.owned.name.toUpperCase()), at.x, at.y - 40, { color: palette.lemon, ms: 500, fontSize: 40 });
 }
@@ -674,6 +732,7 @@ let beat = 0;
 function danceParty() {
   if (dancing > 0) return;
   dancing = 4;
+  for (const c of critters) if (!c.sleeping) grantWish(c, "dance");
   [659, 784, 880, 784, 659, 523, 587, 659].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.16, type: "square", volume: 0.06 }), i * 250));
 }
 
@@ -695,6 +754,173 @@ function floatSprite(t: Texture, x: number, y: number, scale: number) {
     ease.outQuad,
     s,
   ).then(() => s.destroy());
+}
+
+// --- Friends: critters left side by side snuggle and share hearts.
+
+const FRIEND_DIST = 52 * C; // about touching
+const dragging = (c: Critter) => c.sprite.zIndex >= 10_000;
+
+/** The nearest critter sharing the same spot (floor, bed, sofa, tub) in the same room, if close enough. */
+function friendOf(c: Critter): Critter | null {
+  let best: Critter | null = null;
+  let bestD = FRIEND_DIST;
+  for (const o of critters) {
+    if (o === c || dragging(o) || o.place.room !== c.place.room || o.place.spot !== c.place.spot) continue;
+    const d = Math.abs(o.sprite.x - c.sprite.x);
+    if (d < bestD) {
+      bestD = d;
+      best = o;
+    }
+  }
+  return best;
+}
+
+function snuggle(a: Critter, b: Critter) {
+  if (dragging(a) || dragging(b)) return;
+  const pair = [a, b];
+  for (const c of pair) {
+    const lean = c.sprite.x < (c === a ? b : a).sprite.x ? 0.14 : -0.14;
+    const s = c.sprite;
+    void tween(700, (t) => (s.rotation = Math.sin(t * Math.PI) * lean), ease.linear, s).then(() => (s.rotation = 0));
+    if (!c.sleeping) c.sprite.react("happy", 900);
+  }
+  const mx = (a.sprite.x + b.sprite.x) / 2;
+  const my = Math.min(a.sprite.y, b.sprite.y) - 30;
+  floatHearts(fx, mx, my, { count: 3, spread: 14, scale: 1.6 });
+  [784, 988].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.09, type: "sine", volume: 0.07 }), i * 110));
+}
+
+/** Now and then, a pair of friends snuggles on its own. */
+let snuggleTimer = rand(20, 35);
+function tickFriends(dt: number) {
+  snuggleTimer -= dt;
+  if (snuggleTimer > 0) return;
+  snuggleTimer = rand(25, 45);
+  const pairs = critters.map((c) => [c, friendOf(c)] as const).filter((p): p is [Critter, Critter] => !!p[1]);
+  if (pairs.length) snuggle(...pairs[Math.floor(Math.random() * pairs.length)]);
+}
+
+// --- Wishes: about once a minute a critter dreams of something (a bath, a nap,
+// cake, the slide, music). Tapping the bubble shows where; doing it makes the
+// critter extra happy. Wishes fade quietly if nobody notices: never sad, never a chore.
+
+type WishKind = "bath" | "sleep" | "eat" | "slide" | "dance";
+interface Wish {
+  c: Critter;
+  kind: WishKind;
+  bubble: Container;
+  age: number;
+}
+/** Seconds between one wish ending (granted or faded) and the next. */
+const WISH_GAP = 60;
+/** How long a wish waits before drifting away. */
+const WISH_LIFE = 40;
+const thoughtTex = tex(drawThought());
+const wishTargets: Record<WishKind, { room: number; thing: () => Sprite; icon: () => Texture }> = {
+  bath: { room: 5, thing: () => tubFront, icon: () => tex(drawTubFront()) },
+  sleep: { room: 0, thing: () => bed, icon: () => tex(drawBed()) },
+  eat: { room: 3, thing: () => cake, icon: () => tex(drawCake()) },
+  slide: { room: 4, thing: () => slide, icon: () => tex(drawSlide()) },
+  dance: { room: 2, thing: () => radio, icon: () => tex(drawRadio()) },
+};
+let wish: Wish | null = null;
+let wishTimer = rand(40, 70); // seconds into a visit before the first wish
+
+function makeWish(forced?: { c?: Critter; kind?: WishKind }): boolean {
+  endWish(false);
+  const awake = critters.filter((c) => !c.sleeping && !dragging(c));
+  const c = forced?.c ?? awake[Math.floor(Math.random() * awake.length)];
+  if (!c) return false;
+  const kinds = (Object.keys(wishTargets) as WishKind[]).filter((k) => !(k === "bath" && c.place.spot === "tub"));
+  const kind = forced?.kind ?? kinds[Math.floor(Math.random() * kinds.length)];
+
+  const bubble = new Container();
+  const cloud = new Sprite(thoughtTex);
+  cloud.anchor.set(0, 1);
+  const icon = new Sprite(wishTargets[kind].icon());
+  icon.anchor.set(0.5);
+  icon.scale.set(16 / Math.max(icon.texture.width, icon.texture.height));
+  icon.position.set(THOUGHT_CENTER[0], THOUGHT_CENTER[1] - 28);
+  bubble.addChild(cloud, icon);
+  bubble.eventMode = "static";
+  bubble.cursor = "pointer";
+  bubble.on("pointertap", () => showWishPlace(kind));
+  bubble.scale.set(0);
+  fx.addChild(bubble);
+  wish = { c, kind, bubble, age: 0 };
+  c.sprite.react("surprised", 500);
+  tone({ freq: 660, slideTo: 990, duration: 0.12, type: "sine", volume: 0.07 });
+  setTimeout(() => tone({ freq: 990, duration: 0.08, type: "sine", volume: 0.06 }), 150);
+  return true;
+}
+
+/**
+ * Show where the wish comes true and wiggle the thing to use. If the critter
+ * is elsewhere, show the whole house so it can be carried there.
+ */
+function showWishPlace(kind: WishKind) {
+  const t = wishTargets[kind];
+  const here = wish?.c.place.room === t.room;
+  if (zoomRoom !== null && !(here && zoomRoom === t.room)) zoomTo(here ? t.room : null);
+  const s = t.thing();
+  setTimeout(() => {
+    boing(s);
+    sparkleBurst(fx, s.x, s.y - s.height * 0.6, { count: 6, dist: 40, scale: 2 });
+  }, 450);
+  tone({ freq: 523, slideTo: 784, duration: 0.12, type: "triangle", volume: 0.07 });
+}
+
+function endWish(happy: boolean) {
+  if (!wish) return;
+  const { bubble } = wish;
+  wish = null;
+  wishTimer = WISH_GAP;
+  if (happy) sparkleAt(bubble);
+  const s0 = bubble.scale.x;
+  void tween(happy ? 120 : 600, (t) => {
+    bubble.scale.set(s0 * (1 - t));
+    if (!happy) bubble.alpha = 1 - t;
+  }, ease.inQuad, bubble).then(() => bubble.destroy({ children: true }));
+}
+
+function sparkleAt(bubble: Container) {
+  const b = bubble.getLocalBounds();
+  sparkleBurst(fx, bubble.x + (b.x + b.width / 2) * bubble.scale.x, bubble.y + (b.y + b.height / 2) * bubble.scale.y, {
+    count: 10,
+    dist: 60,
+    scale: 2.4,
+  });
+}
+
+function grantWish(c: Critter, kind: WishKind) {
+  if (!wish || wish.c !== c || wish.kind !== kind) return;
+  endWish(true);
+  setTimeout(() => {
+    if (!c.sleeping) c.sprite.react("happy", 1500);
+    void c.sprite.hop(30);
+    floatHearts(fx, c.sprite.x, c.sprite.y - 40, { count: 6, spread: 30, scale: 2 });
+    sparkleBurst(fx, c.sprite.x, c.sprite.y, { count: 10, dist: 70, scale: 2.4 });
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.12, type: "square", volume: 0.06 }), i * 100));
+    setTimeout(() => chirp(c.owned.look, c.owned.name, { happy: true }), 500);
+  }, 300);
+}
+
+function tickWish(dt: number) {
+  if (wish) {
+    const w = wish;
+    w.age += dt;
+    // Follows the critter, bobbing gently; grows in at first.
+    const grow = ease.outBack(Math.min(1, w.age / 0.35));
+    w.bubble.scale.set(C * 1.1 * grow);
+    w.bubble.position.set(w.c.sprite.x + 7 * C, w.c.sprite.y - 21 * C + Math.sin(w.age * 2.5) * 4);
+    if (w.age > WISH_LIFE || w.c.sprite.destroyed) endWish(false);
+    return;
+  }
+  wishTimer -= dt;
+  if (wishTimer > 0) return;
+  // Nobody awake to wish: try again in a little while.
+  if (!makeWish()) wishTimer = 10;
 }
 
 // --- Zoom: tap a room to see it up close; arrows walk to neighbouring rooms.
@@ -854,6 +1080,8 @@ app.ticker.add((ticker: Ticker) => {
     zTimer = 1.1;
     for (const c of critters) if (c.sleeping) floatSprite(zTex, c.sprite.x + 24, c.sprite.y - 30, F * 0.9);
   }
+  tickFriends(dt);
+  tickWish(dt);
   eggT += dt * 16;
   eggWobble *= Math.pow(0.05, dt);
   if (Math.random() < dt * 0.25) wobbleEgg(0.12);
@@ -887,7 +1115,7 @@ if (import.meta.env.DEV) {
     const g = world.toGlobal({ x, y });
     return { x: Math.round(g.x), y: Math.round(g.y) };
   };
-  const things: Record<string, Sprite | Container> = { bed, sofa, vanity, slide, ball, fridge, stove, tub: tubBack, radio, nest: nestEgg };
+  const things: Record<string, Sprite | Container> = { bed, sofa, vanity, slide, ball, fridge, stove, tub: tubBack, radio, nest: nestEgg, toyBox, cake, table };
   (window as unknown as { dollHouse: unknown }).dollHouse = {
     critter: (id: string) => {
       const c = critters.find((k) => k.owned.id === id)!;
@@ -904,6 +1132,12 @@ if (import.meta.env.DEV) {
     },
     get zoom() {
       return zoomRoom;
+    },
+    wish: (id?: string, kind?: WishKind) => makeWish({ c: critters.find((k) => k.owned.id === id), kind }),
+    get wishing() {
+      if (!wish) return null;
+      const b = wish.bubble;
+      return { id: wish.c.owned.id, kind: wish.kind, ...screen(b.x + THOUGHT_CENTER[0] * b.scale.x, b.y + (THOUGHT_CENTER[1] - 28) * b.scale.y) };
     },
   };
 }

@@ -12,7 +12,7 @@ import { dark, light } from "@shared/pixel-draw";
 import { rand } from "@shared/random";
 import { floatHearts, heartTexture, pixelBurst } from "@shared/effects";
 import { tone } from "@shared/sound";
-import { sayName } from "@shared/voice";
+import { chirp } from "@shared/voice";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { button, IconButton, label, panel } from "@shared/ui";
@@ -357,7 +357,7 @@ async function hatch(e: EggView) {
 }
 
 function showHatchedUi(c: CritterSprite, look: CritterLook) {
-  sayName(look, hatchedName, { greeting: true });
+  chirp(look, hatchedName, { happy: true });
   const name = label(text.hello(hatchedName), { fontSize: 52 });
   name.position.set(512, 90);
   overlay.addChild(name);
@@ -371,7 +371,7 @@ function showHatchedUi(c: CritterSprite, look: CritterLook) {
   c.cursor = "pointer";
   c.hitArea = new Rectangle(-140, -140, 280, 280);
   c.on("pointertap", () => {
-    sayName(look, hatchedName);
+    chirp(look, hatchedName);
     c.react("happy", 700);
     void c.hop();
     tone({ freq: rand(700, 900), slideTo: 1200, duration: 0.1, type: "square", volume: 0.06 });
@@ -468,7 +468,7 @@ function albumCell(owned: OwnedCritter, i: number): Container {
   cell.hitArea = new Rectangle(-100, -100, 200, 240);
   let busy = false;
   cell.on("pointertap", () => {
-    sayName(owned.look, owned.name);
+    chirp(owned.look, owned.name);
     if (busy) return;
     busy = true;
     s.texture = critterTexture(owned.look, "happy");
