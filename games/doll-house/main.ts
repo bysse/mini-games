@@ -6,7 +6,7 @@ import { getCollection, type OwnedCritter } from "@shared/collection";
 import type { CritterLook } from "@shared/critter";
 import { CritterSprite, critterTexture } from "@shared/critter-sprite";
 import { draggable } from "@shared/drag";
-import { floatHearts, sparkleBurst } from "@shared/effects";
+import { confettiRain, floatHearts, sparkleBurst } from "@shared/effects";
 import { strings } from "@shared/i18n";
 import { gameHref } from "@shared/nav";
 import { artTexture } from "@shared/pixel";
@@ -21,6 +21,8 @@ import { drawSpaIcon, drawTubBack, drawTubFront, TUB_FOAM, TUB_W } from "../crit
 import { drawEgg, drawNestBack, drawNestFront, eggFor } from "../egg-hatchery/art";
 import { drawBubble } from "../bubble-pop/art";
 import { drawCafeIcon } from "../critter-cafe/art";
+import { drawWayHomeCard } from "../way-home/art";
+import { drawBasket, drawPatch, drawProduce, type PlantKind } from "../garden/art";
 import {
   A,
   BED_TOP,
@@ -28,12 +30,14 @@ import {
   drawArrowIcon,
   drawBall,
   drawBed,
+  drawBlanket,
   drawBlocks,
   drawCake,
   drawCards,
   drawCeilingLamp,
   drawFloorLamp,
   drawFridge,
+  drawGate,
   drawGoArrow,
   drawHouse,
   drawHouseIcon,
@@ -48,6 +52,7 @@ import {
   drawStove,
   drawSun,
   drawTable,
+  drawVase,
   drawThought,
   drawToyBox,
   drawVanity,
@@ -103,6 +108,9 @@ world.addChild(ground, houseLayer, furnBack, critterLayer, furnFront, night, glo
 root.addChild(sky, world, ui);
 critterLayer.sortableChildren = true;
 glows.mask = glowMask;
+// Lighting is only paint on top: it must never take touches meant for the rooms below
+// (the night shade covers every room and blocked tapping to zoom in).
+for (const g of [night, glows, glowMask]) g.eventMode = "none";
 
 const tex = (art: Parameters<typeof artTexture>[0]) => artTexture(art);
 
@@ -277,6 +285,15 @@ const tubTop = FLOOR(5) - (TUB_FOAM + 40) * TUB_SCALE;
 const tubBack = place(tex(drawTubBack()), TUB_X, tubTop + 14 * TUB_SCALE, TUB_SCALE);
 const bathLamp = place(tex(drawCeilingLamp()), rx(5, 0.14), roomDesign(5).y, F, furnBack, 0);
 lamp(5, bathLamp, bathLamp.x, bathLamp.y + 17 * F);
+// Garden: a gate on the lawn left of the house leads to Way Home.
+/** Lawn kept in view beside the house when zoomed out (gate on the left, garden on the right). */
+const LAWN = 100;
+const gateClosed = tex(drawGate(false));
+const gateOpen = tex(drawGate(true));
+const gate = place(gateClosed, HOUSE_X - 34, GROUND_Y + 10, F, furnFront);
+// ...and a garden patch on the right leads to the Garden.
+const patch = place(tex(drawPatch()), HOUSE_X + 200 * A + 34, GROUND_Y + 10, F, furnFront);
+
 // The tub front is drawn in front of critters but must not steal their touches;
 // the tub back (behind critters) takes taps for the whole tub instead.
 tubFront.eventMode = "none";
@@ -380,6 +397,30 @@ const mirrorPortal = (c?: Critter) =>
 const nestPortal = () => showPortal(nestEgg.x, roomDesign(1).y + 40, { icon: tex(drawEgg(nestLook, 1)), iconScale: 2.2, href: gameHref("egg-hatchery", from) });
 const cafePortal = (c?: Critter) =>
   showPortal(stove.x, roomDesign(3).y + 40, { icon: tex(drawCafeIcon()), iconScale: 2.2, href: gameHref("critter-cafe", { ...from, critter: c?.owned.id }) });
+let gateTimer = 0;
+const gatePortal = (c?: Critter) => {
+  gate.texture = gateOpen;
+  boing(gate);
+  tone({ freq: 300, slideTo: 520, duration: 0.2, type: "triangle", volume: 0.08 });
+  clearTimeout(gateTimer);
+  gateTimer = window.setTimeout(() => {
+    if (!gate.destroyed) gate.texture = gateClosed;
+  }, 2500);
+  showPortal(gate.x + 30, gate.y - gate.height - 50, {
+    icon: tex(drawWayHomeCard()),
+    iconScale: 1.8,
+    href: gameHref("way-home", { ...from, critter: c?.owned.id }),
+  });
+};
+const gardenPortal = (c?: Critter) => {
+  boing(patch);
+  tone({ freq: 392, slideTo: 660, duration: 0.15, type: "triangle", volume: 0.08 });
+  showPortal(patch.x - 30, patch.y - patch.height - 50, {
+    icon: tex(drawPatch()),
+    iconScale: 2.2,
+    href: gameHref("garden", { ...from, critter: c?.owned.id }),
+  });
+};
 let toyTimer = 0;
 const toyPortal = () => {
   toyBox.texture = toyOpen;
@@ -405,6 +446,8 @@ tappable(tubBack, () => (boing(tubFront), spaPortal()));
 tappable(vanity, () => (boing(vanity), mirrorPortal()));
 tappable(nestEgg, () => (wobbleEgg(0.3), nestPortal()));
 tappable(toyBox, toyPortal);
+tappable(gate, () => gatePortal());
+tappable(patch, () => gardenPortal());
 tappable(blocks, () => {
   boing(blocks);
   [523, 659, 784].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.07, type: "square", volume: 0.05 }), i * 70));
@@ -594,6 +637,12 @@ function makeDraggable(c: Critter) {
   let moved = 0;
   draggable(game, s, {
     onStart(rootP) {
+      if (partyOn) {
+        s.react("happy", 600);
+        void s.hop(20);
+        floatHearts(fx, s.x, s.y - 40, { count: 1, scale: 1.6 });
+        return false;
+      }
       const p = toWorld(rootP);
       offset = { x: s.x - p.x, y: s.y - p.y };
       moved = 0;
@@ -657,6 +706,13 @@ function drop(c: Critter, p: XY) {
   } else if (inBox(p, vanity, 16)) {
     next = { room: 0, fx: fxAt(0, vanity.x - vanity.width * 0.9), spot: "floor" };
     after = () => mirrorPortal(c);
+  } else if (inBox(p, gate, 10)) {
+    // The critter waits by the playroom wall nearest the gate.
+    next = { room: 4, fx: fxAt(4, gate.x), spot: "floor" };
+    after = () => gatePortal(c);
+  } else if (inBox(p, patch, 10)) {
+    next = { room: 5, fx: fxAt(5, patch.x), spot: "floor" };
+    after = () => gardenPortal(c);
   } else if (inBox(p, stove, 8)) {
     next = { room: 3, fx: fxAt(3, stove.x + stove.width * 0.9), spot: "floor" };
     after = () => cafePortal(c);
@@ -926,18 +982,21 @@ function tickWish(dt: number) {
 // --- Zoom: tap a room to see it up close; arrows walk to neighbouring rooms.
 
 let zoomRoom: number | null = null;
+/** A picnic on the lawn is going on (see the picnic section). */
+let partyOn = false;
 let zoomTweenId = 0;
 
 function zoomTarget(room: number | null): { s: number; x: number; y: number } {
   const v = game.view;
   if (room === null) {
-    // Whole house, as big as the screen allows (matters most on a portrait tablet).
-    const w = 200 * A;
-    const h = HOUSE_H * A;
+    // Whole house plus a strip of lawn on each side, as big as the screen allows.
+    const w = 200 * A + LAWN * 2;
+    // ...and a little lawn below so the gate's feet show.
+    const h = HOUSE_H * A + 30;
     const s = Math.min((v.width - 40) / w, (v.height - 30) / h);
     const cx = v.x + v.width / 2;
     const cy = v.y + 20 + (v.height - 30) / 2;
-    return { s, x: cx - (HOUSE_X + w / 2) * s, y: cy - (HOUSE_Y + h / 2) * s };
+    return { s, x: cx - (HOUSE_X + 100 * A) * s, y: cy - (HOUSE_Y + h / 2) * s };
   }
   const r = roomDesign(room);
   const s = Math.min((v.width - 150) / r.w, (v.height - 170) / r.h);
@@ -947,9 +1006,9 @@ function zoomTarget(room: number | null): { s: number; x: number; y: number } {
 }
 
 function zoomTo(room: number | null, animate = true) {
-  zoomRoom = room;
+  zoomRoom = partyOn ? null : room;
   hidePortal();
-  const t = zoomTarget(room);
+  const t = partyOn ? partyTarget() : zoomTarget(zoomRoom);
   const f = { s: world.scale.x, x: world.x, y: world.y };
   const id = ++zoomTweenId;
   if (animate) {
@@ -977,7 +1036,7 @@ house.on("pointertap", (e: FederatedPointerEvent) => {
   const room = roomAt(p);
   const r = roomDesign(room);
   const inside = p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
-  if (inside && room !== zoomRoom) zoomTo(room);
+  if (inside && room !== zoomRoom && !partyOn) zoomTo(room);
 });
 
 type Dir = "left" | "right" | "up" | "down";
@@ -1004,16 +1063,17 @@ const arrows = (["left", "right", "up", "down"] as Dir[]).map((d) => {
   ui.addChild(b);
   return { d, b };
 });
-const zoomOut = new IconButton(tex(drawHouseIcon()), () => zoomTo(null), { size: 104, iconScale: 2.4, color: palette.lemon });
+// Back to the whole house; during a picnic it ends the party.
+const zoomOut = new IconButton(tex(drawHouseIcon()), () => (partyOn ? endParty() : zoomTo(null)), { size: 104, iconScale: 2.4, color: palette.lemon });
 ui.addChild(zoomOut);
 
 function updateZoomUi() {
   const v = game.view;
-  zoomOut.visible = zoomRoom !== null;
+  zoomOut.visible = zoomRoom !== null || partyOn;
   zoomOut.position.set(v.x + v.width - 74 - 124, v.y + 74);
   const midY = v.y + v.height / 2 + 26;
   for (const { d, b } of arrows) {
-    b.visible = zoomRoom !== null && neighbour(zoomRoom, d) !== null;
+    b.visible = !partyOn && zoomRoom !== null && neighbour(zoomRoom, d) !== null;
     if (d === "left") b.position.set(v.x + 60, midY);
     if (d === "right") b.position.set(v.x + v.width - 60, midY);
     if (d === "up") b.position.set(v.x + v.width / 2, v.y + 64);
@@ -1045,6 +1105,260 @@ const dayNight = new IconButton(
 ui.addChild(dayNight);
 game.onResize((v) => dayNight.position.set(v.x + v.width - 74, v.y + 74));
 if (isNight) for (const l of lamps) l.on = true;
+
+// --- Picnic party: the garden harvest becomes a picnic on the lawn.
+
+const FOODS = ["carrot", "strawberry", "pumpkin"] as const satisfies readonly PlantKind[];
+const FLOWERS = ["tulip", "sunflower"] as const satisfies readonly PlantKind[];
+/** The Garden's basket (shared storage key). */
+const BASKET_KEY = "garden:basket";
+const PARTY_MIN_FOOD = 3;
+type Basket = Partial<Record<PlantKind, number>>;
+const readBasket = (): Basket => {
+  const b = load<Basket>(BASKET_KEY, {});
+  return b && typeof b === "object" ? b : {};
+};
+const count = (b: Basket, kinds: readonly PlantKind[]) => kinds.reduce((n, k) => n + Math.max(0, b[k] ?? 0), 0);
+
+const partyBack = new Container(); // blanket and food, under the critters
+world.addChildAt(partyBack, world.getChildIndex(ground) + 1);
+
+// The picnic basket waits on the lawn when there's enough harvest.
+const picnic = new Container();
+const picnicBasket = new Sprite(tex(drawBasket()));
+picnicBasket.anchor.set(0.5, 1);
+const peek = new Container();
+picnic.addChild(peek, picnicBasket);
+picnic.scale.set(F * 0.8);
+picnic.position.set(HOUSE_X + 200 * A - 22, GROUND_Y + 12);
+furnFront.addChild(picnic);
+tappable(picnic, () => startParty());
+
+function refreshPicnic() {
+  const b = readBasket();
+  picnic.visible = !partyOn && count(b, FOODS) >= PARTY_MIN_FOOD;
+  peek.removeChildren().forEach((c) => c.destroy());
+  const kinds = [...FOODS, ...FLOWERS].filter((k) => (b[k] ?? 0) > 0).slice(0, 3);
+  kinds.forEach((k, i) => {
+    const s = new Sprite(produceTex(k));
+    s.anchor.set(0.5, 1);
+    s.position.set((i - (kinds.length - 1) / 2) * 10, -13);
+    peek.addChild(s);
+  });
+}
+const produceTexs = new Map<PlantKind, Texture>();
+function produceTex(k: PlantKind): Texture {
+  let t = produceTexs.get(k);
+  if (!t) produceTexs.set(k, (t = tex(drawProduce(k))));
+  return t;
+}
+
+// Flowers from past picnics stand in a vase on the kitchen table.
+const VASE_KEY = `${GAME_ID}:vase`;
+let vaseFlowers = load<string[]>(VASE_KEY, []);
+if (!Array.isArray(vaseFlowers)) vaseFlowers = [];
+const vase = place(tex(drawVase(vaseFlowers)), table.x + 34, table.y - 18 * F + 4, F * 0.9);
+function refreshVase() {
+  vase.visible = vaseFlowers.length > 0;
+  if (vase.visible) vase.texture = tex(drawVase(vaseFlowers));
+}
+refreshVase();
+
+/** Where the party happens: the lawn in front of the house. */
+const PARTY_CX = HOUSE_X + 100 * A;
+const BLANKET_Y = GROUND_Y + 150;
+function partyTarget(): { s: number; x: number; y: number } {
+  const v = game.view;
+  // A tall screen zooms in closer and centres on the blanket; a wide one also shows the house's ground floor.
+  const portrait = v.height > v.width;
+  const w = portrait ? 680 : 820;
+  const h = 470;
+  const s = Math.min(v.width / w, v.height / h);
+  const focusY = portrait ? BLANKET_Y : GROUND_Y + 110;
+  return { s, x: v.x + v.width / 2 - PARTY_CX * s, y: v.y + v.height / 2 + 30 - focusY * s };
+}
+
+interface PartyFood {
+  kind: PlantKind;
+  sprite: Sprite;
+  home: XY;
+}
+let partyFoods: PartyFood[] = [];
+let partyBits: Container[] = [];
+const BLANKET_SCALE = F * 1.1;
+const FOOD_SCALE = F;
+
+function partySpot(i: number, n: number): XY {
+  // Half behind the blanket, half in front.
+  const back = Math.ceil(n / 2);
+  const row = i < back ? 0 : 1;
+  const j = row ? i - back : i;
+  const inRow = row ? n - back : back;
+  const spread = Math.min(110, 680 / Math.max(1, inRow));
+  const half = (36 * BLANKET_SCALE) / 2;
+  // The front row stands clear of the blanket's edge so their heads don't hide the food.
+  const feet = row === 0 ? BLANKET_Y - half + 6 : BLANKET_Y + half + 100;
+  return { x: PARTY_CX + (j - (inRow - 1) / 2) * spread, y: feet - CENTER_ABOVE_FEET };
+}
+
+function startParty() {
+  const basket = readBasket();
+  if (partyOn || count(basket, FOODS) < PARTY_MIN_FOOD) return;
+  partyOn = true;
+  endWish(false);
+  refreshPicnic();
+  zoomTo(null);
+
+  // Lay out the blanket with the food in the middle and flowers at the corners.
+  const blanket = new Sprite(tex(drawBlanket()));
+  blanket.anchor.set(0.5);
+  blanket.scale.set(BLANKET_SCALE);
+  blanket.position.set(PARTY_CX, BLANKET_Y);
+  partyBack.addChild(blanket);
+  partyBits = [blanket];
+  const foods = FOODS.flatMap((k) => Array<PlantKind>(Math.max(0, basket[k] ?? 0)).fill(k)).slice(0, 10);
+  const perRow = Math.ceil(foods.length / 2);
+  partyFoods = foods.map((kind, i) => {
+    const row = i < perRow ? 0 : 1;
+    const j = row ? i - perRow : i;
+    const inRow = row ? foods.length - perRow : perRow;
+    // Two rows far enough apart that the front food doesn't cover the back food.
+    const home = { x: PARTY_CX + (j - (inRow - 1) / 2) * 52, y: BLANKET_Y - 22 + row * 48 };
+    const s = new Sprite(produceTex(kind));
+    s.anchor.set(0.5);
+    s.scale.set(0);
+    s.position.set(home.x, home.y);
+    partyBack.addChild(s);
+    setTimeout(() => void tween(250, (k) => s.scale.set(FOOD_SCALE * ease.outBack(k)), ease.linear, s), 300 + i * 70);
+    const food = { kind, sprite: s, home };
+    makeFoodDraggable(food);
+    return food;
+  });
+  const flowers = FLOWERS.flatMap((k) => Array<PlantKind>(Math.min(2, Math.max(0, basket[k] ?? 0))).fill(k)).slice(0, 4);
+  const corners: XY[] = [
+    { x: PARTY_CX - 150, y: BLANKET_Y - 34 },
+    { x: PARTY_CX + 150, y: BLANKET_Y - 34 },
+    { x: PARTY_CX - 160, y: BLANKET_Y + 30 },
+    { x: PARTY_CX + 160, y: BLANKET_Y + 30 },
+  ];
+  flowers.forEach((k, i) => {
+    const s = new Sprite(produceTex(k));
+    s.anchor.set(0.5);
+    s.scale.set(F);
+    s.position.set(corners[i].x, corners[i].y);
+    partyBack.addChild(s);
+    partyBits.push(s);
+  });
+
+  // Everyone hops out of the house and gathers round.
+  critters.forEach((c, i) => {
+    c.sleeping = false;
+    c.sprite.calm();
+    const to = partySpot(i, critters.length);
+    const s = c.sprite;
+    const x0 = s.x;
+    const y0 = s.y;
+    setTimeout(() => {
+      s.zIndex = to.y;
+      void tween(650, (k) => s.position.set(x0 + (to.x - x0) * k, y0 + (to.y - y0) * k - Math.sin(k * Math.PI) * 60), ease.linear, s).then(() => {
+        s.react("happy", 600);
+        void s.hop(16);
+      });
+    }, 200 + i * 90);
+  });
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.12, type: "square", volume: 0.06 }), i * 110));
+  setTimeout(danceParty, 700);
+}
+
+function makeFoodDraggable(food: PartyFood) {
+  const s = food.sprite;
+  draggable(game, s, {
+    onStart() {
+      if (!partyOn) return false;
+      fx.addChild(s); // over the critters while carried
+      s.scale.set(F * 1.4);
+      tone({ freq: 500, slideTo: 800, duration: 0.06, type: "square", volume: 0.05 });
+    },
+    onMove(p) {
+      const w = toWorld(p);
+      s.position.set(w.x, w.y);
+    },
+    onEnd() {
+      const c = critters
+        .map((k) => ({ k, d: Math.hypot(k.sprite.x - s.x, k.sprite.y - s.y) }))
+        .filter((x) => x.d < 26 * C)
+        .sort((a, b) => a.d - b.d)[0]?.k;
+      if (c && partyOn) return feed(c, food);
+      // Nobody there: back onto the blanket.
+      partyBack.addChild(s);
+      const x0 = s.x;
+      const y0 = s.y;
+      void tween(250, (k) => s.position.set(x0 + (food.home.x - x0) * k, y0 + (food.home.y - y0) * k), ease.outQuad, s);
+      s.scale.set(FOOD_SCALE);
+    },
+  });
+}
+
+function feed(c: Critter, food: PartyFood) {
+  partyFoods = partyFoods.filter((f) => f !== food);
+  food.sprite.destroy();
+  const basket = readBasket();
+  basket[food.kind] = Math.max(0, (basket[food.kind] ?? 0) - 1);
+  save(BASKET_KEY, basket);
+  c.sprite.react("munch", 900);
+  void c.sprite.hop(24);
+  floatHearts(fx, c.sprite.x, c.sprite.y - 40, { count: 4, spread: 20, scale: 1.8 });
+  sparkleBurst(fx, c.sprite.x, c.sprite.y - 10, { count: 5, dist: 40, colors: [palette.peach, palette.lemon], scale: 2 });
+  [300, 360, 420].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.06, type: "square", volume: 0.06 }), i * 120));
+  setTimeout(() => chirp(c.owned.look, c.owned.name, { happy: true }), 450);
+  if (!partyFoods.length) setTimeout(finale, 900);
+}
+
+function finale() {
+  if (!partyOn) return;
+  confettiRain(ui, game.view, 70);
+  [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.13, type: "square", volume: 0.06 }), i * 120));
+  dancing = 0;
+  danceParty();
+  // The flowers go home in the vase.
+  const basket = readBasket();
+  const picked = FLOWERS.flatMap((k) => Array<string>(Math.max(0, basket[k] ?? 0)).fill(k));
+  if (picked.length) {
+    vaseFlowers = [...vaseFlowers, ...picked].slice(-5);
+    save(VASE_KEY, vaseFlowers);
+    for (const k of FLOWERS) basket[k] = 0;
+    save(BASKET_KEY, basket);
+    refreshVase();
+  }
+  setTimeout(endParty, 3200);
+}
+
+function endParty() {
+  if (!partyOn) return;
+  partyOn = false;
+  for (const f of partyFoods) f.sprite.destroy();
+  partyFoods = [];
+  for (const b of partyBits) b.destroy();
+  partyBits = [];
+  // Everyone hops back to where they live.
+  critters.forEach((c, i) => {
+    const [tx, ty] = targetPos(c.place);
+    const s = c.sprite;
+    const x0 = s.x;
+    const y0 = s.y;
+    setTimeout(() => {
+      void tween(600, (k) => s.position.set(x0 + (tx - x0) * k, y0 + (ty - y0) * k - Math.sin(k * Math.PI) * 60), ease.linear, s).then(() => {
+        s.zIndex = ty;
+        c.sleeping = c.place.spot === "bed";
+        if (c.sleeping) s.react("blink", 0);
+      });
+    }, i * 60);
+  });
+  zoomTo(null);
+  refreshPicnic();
+}
+
+refreshPicnic();
 
 // --- Start
 
@@ -1080,8 +1394,11 @@ app.ticker.add((ticker: Ticker) => {
     zTimer = 1.1;
     for (const c of critters) if (c.sleeping) floatSprite(zTex, c.sprite.x + 24, c.sprite.y - 30, F * 0.9);
   }
-  tickFriends(dt);
-  tickWish(dt);
+  if (!partyOn) {
+    tickFriends(dt);
+    tickWish(dt);
+  }
+  if (picnic.visible && Math.random() < dt * 0.8) sparkleBurst(fx, picnic.x + rand(-30, 30), picnic.y - rand(30, 70), { count: 1, dist: 10, scale: 2 });
   eggT += dt * 16;
   eggWobble *= Math.pow(0.05, dt);
   if (Math.random() < dt * 0.25) wobbleEgg(0.12);
@@ -1115,7 +1432,7 @@ if (import.meta.env.DEV) {
     const g = world.toGlobal({ x, y });
     return { x: Math.round(g.x), y: Math.round(g.y) };
   };
-  const things: Record<string, Sprite | Container> = { bed, sofa, vanity, slide, ball, fridge, stove, tub: tubBack, radio, nest: nestEgg, toyBox, cake, table };
+  const things: Record<string, Sprite | Container> = { bed, sofa, vanity, slide, ball, fridge, stove, tub: tubBack, radio, nest: nestEgg, toyBox, cake, table, gate, patch };
   (window as unknown as { dollHouse: unknown }).dollHouse = {
     critter: (id: string) => {
       const c = critters.find((k) => k.owned.id === id)!;
@@ -1134,6 +1451,15 @@ if (import.meta.env.DEV) {
       return zoomRoom;
     },
     wish: (id?: string, kind?: WishKind) => makeWish({ c: critters.find((k) => k.owned.id === id), kind }),
+    party: () => startParty(),
+    get partyOn() {
+      return partyOn;
+    },
+    foods: () => partyFoods.map((f) => ({ kind: f.kind, ...screen(f.sprite.x, f.sprite.y) })),
+    picnic: () => (picnic.visible ? screen(picnic.x, picnic.y - 30) : null),
+    get vase() {
+      return [...vaseFlowers];
+    },
     get wishing() {
       if (!wish) return null;
       const b = wish.bubble;

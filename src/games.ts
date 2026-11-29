@@ -5,9 +5,9 @@ import { drawEgg, eggFor } from "../games/egg-hatchery/art";
 import { drawCritter } from "./shared/critter";
 import { drawSpaIcon } from "../games/critter-spa/art";
 import { drawHouseIcon } from "../games/doll-house/art";
-import { drawWayHomeIcon } from "../games/way-home/art";
+import { drawWayHomeCard } from "../games/way-home/art";
 import { drawCafeIcon } from "../games/critter-cafe/art";
-import { Maze } from "../games/way-home/maze";
+import { drawPatch } from "../games/garden/art";
 import type { Localized } from "./shared/i18n";
 import type { PixelColors } from "./shared/pixel-canvas";
 import { palette } from "./shared/theme";
@@ -117,12 +117,7 @@ export const games: GameInfo[] = [
       en: "Guide a critter through the maze to its home!",
       sv: "Hjälp djuret genom labyrinten hem!",
     },
-    icon: () => {
-      // Same little maze every time.
-      let s = 12345;
-      const m = new Maze(3, 3, () => ((s = (s * 16807) % 2147483647) / 2147483647));
-      return drawWayHomeIcon(m, m.furthest({ x: 0, y: 0 })).toCanvas();
-    },
+    icon: () => drawWayHomeCard().toCanvas(),
     color: palette.mint,
   },
   {
@@ -134,5 +129,15 @@ export const games: GameInfo[] = [
     },
     icon: () => drawCafeIcon().toCanvas(),
     color: palette.peach,
+  },
+  {
+    id: "garden",
+    title: { en: "Garden", sv: "Trädgården" },
+    description: {
+      en: "Plant seeds, water them and pick what grows!",
+      sv: "Så frön, vattna dem och skörda det som växer!",
+    },
+    icon: () => drawPatch().toCanvas(),
+    color: palette.mint,
   },
 ];

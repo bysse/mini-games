@@ -486,3 +486,75 @@ export function drawThought(): PixelArt {
 }
 /** Centre of the thought bubble's cloud, in art pixels. */
 export const THOUGHT_CENTER: [number, number] = [18, 11.5];
+
+// --- Garden
+
+/** Garden gate with a leafy arch, 30×34; open swings the pickets aside. */
+export function drawGate(open = false): PixelArt {
+  const a = new PixelArt(30, 34);
+  const leaf = 0x7fd39b;
+  // Arch of leaves over two posts.
+  a.ellipse(15, 10, 14.5, 9.5, leaf);
+  const arch = a.filter((x, y) => y < 10 || x < 4 || x > 25);
+  arch.rect(1, 8, 4, 26, wood).rect(25, 8, 4, 26, wood);
+  if (open) {
+    // Gate swung inwards: a narrow sliver beside the left post.
+    arch.rect(5, 14, 3, 18, white);
+  } else {
+    for (let x = 6; x < 25; x += 4) arch.rect(x, 13, 3, 19, white);
+    arch.rect(5, 17, 20, 2, white).rect(5, 27, 20, 2, white);
+  }
+  arch.outline();
+  // Inner arch hole.
+  for (let y = 4; y < 12; y++) for (let x = 5; x < 25; x++) if ((x - 15) ** 2 / 100 + (y - 12) ** 2 / 64 < 1) arch.clear(x, y);
+  for (const [x, y, c] of [[4, 5, palette.pink], [10, 1, palette.lemon], [20, 1, palette.pink], [26, 5, palette.lemon], [2, 10, 0xffffff], [27, 11, palette.pink]] as const) {
+    arch.set(x, y, c).set(x + 1, y, c).set(x, y + 1, c).set(x + 1, y + 1, c);
+  }
+  arch.rect(2, 9, 1, 24, light(wood, 0.4)).rect(26, 9, 1, 24, light(wood, 0.4));
+  return arch;
+}
+
+/** Checked picnic blanket, 100×36, seen from the front at a slant. */
+export function drawBlanket(): PixelArt {
+  const a = new PixelArt(100, 36);
+  a.poly([[10, 0], [90, 0], [99, 33], [1, 33]], palette.pink);
+  a.outline();
+  const on = onlyOn(palette.pink);
+  for (let y = 0; y < 34; y++) {
+    for (let x = 0; x < 100; x++) {
+      // Checks narrow towards the back to fake perspective.
+      const k = 0.75 + (y / 33) * 0.25;
+      const cx = Math.floor(((x - 50) / k + 50) / 8);
+      const cy = Math.floor(y / 6);
+      if ((cx + cy) % 2 === 0) a.set(x, y, white, on);
+    }
+  }
+  for (let x = 3; x < 98; x += 4) a.rect(x, 34, 2, 2, light(palette.pink, 0.2));
+  return a;
+}
+
+/** Vase with picked flowers ("tulip" or "sunflower"), up to 5, 22×26. */
+export function drawVase(flowers: readonly string[]): PixelArt {
+  const a = new PixelArt(22, 26);
+  const shown = flowers.slice(-5);
+  const spots: [number, number][] = [[11, 3], [5, 6], [17, 6], [8, 1], [14, 1]];
+  shown.forEach((_, i) => {
+    const [x, y] = spots[i];
+    a.line(x, y + 2, 11, 16, 0x6fcf6a);
+  });
+  a.roundRect(5, 14, 12, 12, 3, palette.sky);
+  a.rect(7, 12, 8, 3, palette.sky);
+  shown.forEach((f, i) => {
+    const [x, y] = spots[i];
+    if (f === "sunflower") a.circle(x, y, 2.6, palette.lemon);
+    else a.poly([[x - 2, y - 2], [x, y - 1], [x + 2, y - 2], [x + 2, y + 1], [x, y + 2.5], [x - 2, y + 1]], palette.pink);
+  });
+  a.outline();
+  shown.forEach((f, i) => {
+    const [x, y] = spots[i];
+    if (f === "sunflower") a.set(x, y, 0x9a6a3a);
+  });
+  a.rect(7, 16, 1, 6, light(palette.sky, 0.5));
+  a.set(10, 20, palette.ink).set(13, 20, palette.ink).set(9, 21, palette.blush).set(14, 21, palette.blush);
+  return a;
+}

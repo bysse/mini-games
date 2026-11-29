@@ -1,7 +1,7 @@
 /** Procedural pixel art for Way Home: a hedge maze on a lawn, paw prints, the level dots. */
 import { dark, light, onlyOn, PixelArt } from "@shared/pixel-draw";
 import { palette } from "@shared/theme";
-import type { Maze } from "./maze";
+import { Maze } from "./maze";
 
 /** Art pixels per maze cell, hedge thickness, and the blank border around the maze. */
 export const CELL = 16;
@@ -109,4 +109,11 @@ export function drawWayHomeIcon(m: Maze, end: { x: number; y: number }): PixelAr
   const sy = cellCenter(0) - 3;
   a.grid(sx, sy, [".k...k.", "kpk.kpk", "kpppppk", "kpkpkpk", "kpppppk", ".kkkkk."], { k: palette.ink, p: palette.pink });
   return a;
+}
+
+/** The overview card / portal icon: the same little 3×3 maze every time. */
+export function drawWayHomeCard(): PixelArt {
+  let s = 12345;
+  const m = new Maze(3, 3, () => (s = (s * 16807) % 2147483647) / 2147483647);
+  return drawWayHomeIcon(m, m.furthest({ x: 0, y: 0 }));
 }
