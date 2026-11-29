@@ -558,3 +558,15 @@ export function drawVase(flowers: readonly string[]): PixelArt {
   a.set(10, 20, palette.ink).set(13, 20, palette.ink).set(9, 21, palette.blush).set(14, 21, palette.blush);
   return a;
 }
+
+/** Tiny postcard for the fridge door, 12×9: a picture strip of the trip and a stamp. */
+export function drawPostcardMini(dest: "beach" | "snow" | "camping"): PixelArt {
+  const a = new PixelArt(12, 9);
+  a.rect(0, 0, 12, 9, white);
+  a.outline();
+  const [sky, ground] = { beach: [palette.sky, 0xf2c46a], snow: [light(palette.sky, 0.4), white], camping: [light(palette.mint, 0.3), 0x6fbf7a] }[dest];
+  a.rect(1, 1, 7, 4, sky).rect(1, 5, 7, 3, ground);
+  a.rect(9, 1, 2, 2, palette.pink);
+  a.rect(9, 5, 2, 1, palette.inkSoft).rect(9, 7, 2, 1, palette.inkSoft);
+  return a;
+}

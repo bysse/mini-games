@@ -16,13 +16,15 @@ import { chirp } from "@shared/voice";
 import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
-import { IconButton, toast } from "@shared/ui";
+import { IconButton, label, panel, toast } from "@shared/ui";
 import { drawSpaIcon, drawTubBack, drawTubFront, TUB_FOAM, TUB_W } from "../critter-spa/art";
 import { drawEgg, drawNestBack, drawNestFront, eggFor } from "../egg-hatchery/art";
 import { drawBubble } from "../bubble-pop/art";
 import { drawCafeIcon } from "../critter-cafe/art";
 import { drawWayHomeCard } from "../way-home/art";
 import { drawBasket, drawPatch, drawProduce, type PlantKind } from "../garden/art";
+import { drawDestination, drawPackIcon } from "../pack-and-go/art";
+import { getPostcards, isHouseFull, type Postcard } from "@shared/vacation";
 import {
   A,
   BED_TOP,
@@ -45,6 +47,7 @@ import {
   drawNightLight,
   drawNote,
   drawPlant,
+  drawPostcardMini,
   drawPuff,
   drawRadio,
   drawSlide,
@@ -861,7 +864,7 @@ function tickFriends(dt: number) {
 // cake, the slide, music). Tapping the bubble shows where; doing it makes the
 // critter extra happy. Wishes fade quietly if nobody notices: never sad, never a chore.
 
-type WishKind = "bath" | "sleep" | "eat" | "slide" | "dance";
+type WishKind = "bath" | "sleep" | "eat" | "slide" | "dance" | "vacation";
 interface Wish {
   c: Critter;
   kind: WishKind;
@@ -879,6 +882,8 @@ const wishTargets: Record<WishKind, { room: number; thing: () => Sprite; icon: (
   eat: { room: 3, thing: () => cake, icon: () => tex(drawCake()) },
   slide: { room: 4, thing: () => slide, icon: () => tex(drawSlide()) },
   dance: { room: 2, thing: () => radio, icon: () => tex(drawRadio()) },
+  // Only when the house is full: granted by packing the suitcase in Pack & Go.
+  vacation: { room: -1, thing: () => bed, icon: () => tex(drawPackIcon()) },
 };
 let wish: Wish | null = null;
 let wishTimer = rand(40, 70); // seconds into a visit before the first wish
@@ -888,8 +893,10 @@ function makeWish(forced?: { c?: Critter; kind?: WishKind }): boolean {
   const awake = critters.filter((c) => !c.sleeping && !dragging(c));
   const c = forced?.c ?? awake[Math.floor(Math.random() * awake.length)];
   if (!c) return false;
-  const kinds = (Object.keys(wishTargets) as WishKind[]).filter((k) => !(k === "bath" && c.place.spot === "tub"));
-  const kind = forced?.kind ?? kinds[Math.floor(Math.random() * kinds.length)];
+  const kinds = (Object.keys(wishTargets) as WishKind[]).filter((k) => k !== "vacation" && !(k === "bath" && c.place.spot === "tub"));
+  // A full house makes critters dream of a trip, so there's room for new friends.
+  const vacation = isHouseFull() && Math.random() < 0.6;
+  const kind = forced?.kind ?? (vacation ? "vacation" : kinds[Math.floor(Math.random() * kinds.length)]);
 
   const bubble = new Container();
   const cloud = new Sprite(thoughtTex);
@@ -916,6 +923,16 @@ function makeWish(forced?: { c?: Critter; kind?: WishKind }): boolean {
  * is elsewhere, show the whole house so it can be carried there.
  */
 function showWishPlace(kind: WishKind) {
+  if (kind === "vacation") {
+    // A suitcase button over the critter opens Pack & Go for it.
+    const c = wish!.c;
+    showPortal(c.sprite.x, c.sprite.y - 30 * C, {
+      icon: tex(drawPackIcon()),
+      iconScale: 2.4,
+      href: gameHref("pack-and-go", { ...from, critter: c.owned.id }),
+    });
+    return;
+  }
   const t = wishTargets[kind];
   const here = wish?.c.place.room === t.room;
   if (zoomRoom !== null && !(here && zoomRoom === t.room)) zoomTo(here ? t.room : null);
@@ -1360,6 +1377,65 @@ function endParty() {
 
 refreshPicnic();
 
+// --- Postcards from critters on vacation, stuck to the fridge door.
+
+const postcardLayer = new Container();
+furnBack.addChild(postcardLayer);
+function drawPostcards() {
+  postcardLayer.removeChildren().forEach((c) => c.destroy());
+  getPostcards()
+    .slice(-3)
+    .forEach((pc, i) => {
+      const s = new Sprite(tex(drawPostcardMini(pc.dest)));
+      s.anchor.set(0.5);
+      s.scale.set(F * 0.9);
+      s.position.set(fridge.x + (i - 1) * 9, fridge.y - 32 * F + i * 4 * F);
+      s.rotation = (i - 1) * 0.15;
+      tappable(s, () => showPostcard(pc));
+      postcardLayer.addChild(s);
+    });
+}
+drawPostcards();
+
+let postcardView: Container | null = null;
+function showPostcard(pc: Postcard) {
+  postcardView?.destroy({ children: true });
+  const v = game.view;
+  const view = new Container();
+  // Tap anywhere to put it back.
+  const blocker = new Graphics().rect(v.x, v.y, v.width, v.height).fill({ color: 0x000000, alpha: 0.25 });
+  blocker.eventMode = "static";
+  const close = () => {
+    if (postcardView === view) postcardView = null;
+    view.destroy({ children: true });
+  };
+  blocker.on("pointertap", close);
+  const card = new Container();
+  card.addChild(panel(540, 380, palette.paper));
+  const scene = new Sprite(tex(drawDestination(pc.dest)));
+  scene.anchor.set(0.5);
+  scene.scale.set(8);
+  scene.position.set(-110, -30);
+  const pic = new CritterSprite(pc.look, 3.2);
+  pic.position.set(125, -20);
+  pic.react("happy", 0);
+  const name = label(pc.name.toUpperCase(), { fontSize: 52, fill: palette.pinkDark });
+  if (name.width > 480) name.scale.set(480 / name.width);
+  name.y = 130;
+  card.addChild(scene, pic, name);
+  card.position.set(v.x + v.width / 2, v.y + v.height / 2);
+  card.eventMode = "static";
+  card.on("pointertap", close);
+  view.addChild(blocker, card);
+  ui.addChild(view);
+  postcardView = view;
+  card.scale.set(0.6);
+  void tween(260, (k) => card.scale.set(0.6 + 0.4 * ease.outBack(k)), ease.linear, card);
+  const tick = (tk: Ticker) => (pic.destroyed ? app.ticker.remove(tick) : pic.update(tk.deltaMS / 1000));
+  app.ticker.add(tick);
+  chirp(pc.look, pc.name, { happy: true });
+}
+
 // --- Start
 
 const owned = getCollection().filter((c) => c && c.look);
@@ -1457,6 +1533,7 @@ if (import.meta.env.DEV) {
     },
     foods: () => partyFoods.map((f) => ({ kind: f.kind, ...screen(f.sprite.x, f.sprite.y) })),
     picnic: () => (picnic.visible ? screen(picnic.x, picnic.y - 30) : null),
+    postcards: () => postcardLayer.children.map((c) => screen(c.x, c.y)),
     get vase() {
       return [...vaseFlowers];
     },

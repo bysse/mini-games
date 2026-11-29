@@ -4,6 +4,7 @@ import { createGame } from "@shared/app";
 import { strings } from "@shared/i18n";
 import { addBackButton } from "@shared/chrome";
 import { addCritter, getCollection, updateCritter } from "@shared/collection";
+import { houseFullCard, isHouseFull } from "@shared/vacation";
 import { critterParam } from "@shared/nav";
 import {
   ACCESSORIES,
@@ -344,8 +345,21 @@ const saveBtn = new Container();
 ui.addChild(saveBtn);
 
 let saving = false;
+let fullCard: Container | null = null;
 function save() {
-  if (saving) return;
+  if (saving || fullCard) return;
+  // A new critter doesn't fit when the house is full (editing an existing one is fine).
+  if (!editing && isHouseFull()) {
+    const card = houseFullCard(() => {
+      card.destroy({ children: true });
+      fullCard = null;
+    });
+    card.position.set(512, 384);
+    ui.addChild(card);
+    fullCard = card;
+    tone({ freq: 440, slideTo: 330, duration: 0.15, type: "triangle", volume: 0.07 });
+    return;
+  }
   saving = true;
   const savedName = name;
   if (editing) updateCritter(editing.id, { name: savedName, look: { ...look } });

@@ -43,6 +43,7 @@ games/<id>/art.ts       pixel art for the game
 | `effects.ts`      | Shared juice: `floatHearts`, `sparkleBurst`, `pixelBurst`, `confettiRain`, heart/sparkle art |
 | `collection.ts`   | The player's critters, shared by all games (hatched, made, cared for)       |
 | `nav.ts`          | Links between games: `gameHref(id, { critter, from })`, `?critter=`, back button returns to the calling game |
+| `vacation.ts`     | `MAX_CRITTERS` (24), `isHouseFull()`, `houseFullCard()`, `sendOnVacation()` and postcards |
 | `voice.ts`        | Critter voices: `chirp(look, name)` – each critter's signature tune (one note per name syllable, species range, stable per critter); `babble(look)` giggles |
 | `drag.ts`         | `draggable()` one-finger dragging in design coordinates                      |
 | `i18n.ts`         | `strings({ en, sv })`, shared `common` strings, language persisted from the overview switch |
@@ -65,6 +66,7 @@ games/<id>/art.ts       pixel art for the game
 - **Way Home** – guide a critter through a hedge maze to its house: it walks along the paths towards your finger. Mazes grow over 15 levels from 4×3 to 18×12 (and turn to fit a portrait tablet); hearts wait in dead ends as treats.
 - **Critter Café** – critters come to the counter with an order in a thought bubble (sandwich, cake or ice cream); tap the ingredients in the right order to stack it. Wrong layers slide off, the next layer pulses, a stuck kid gets a hint. Orders grow from 1 to 4 fillings; coins fill a tip jar.
 - **Garden** – pick a seed packet or the watering can, then tap a bed. Each watering lets a plant grow one stage (seed, sprout, young, bud, ripe) about 12 s later, even while the game is closed; nothing ever dies. Tap ripe plants to pick them into the basket while your critter helps.
+- **Pack & Go** (no overview card; reached from a vacation wish) – the house holds 24 critters. When it's full the Egg Hatchery closes and Face Maker can't save new ones, and critters in the Doll House wish for a vacation. Granting it opens a packing puzzle: clothes (shirt, trousers, socks, scarf, towel, jumper, dress, shoes, cap) are cut to exactly fill the suitcase; drag them in and tap to turn. Then the critter leaves for good and its postcard (beach, snow or camping) appears on the Doll House fridge. Puzzles grow from 4×3 to 7×5 with each trip.
 
 ## Art style
 

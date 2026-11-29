@@ -3,6 +3,7 @@ import { Container, Graphics, Rectangle, Sprite, Texture, Ticker } from "pixi.js
 import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
 import { addCritter, getCollection, type OwnedCritter } from "@shared/collection";
+import { houseFullCard, isHouseFull } from "@shared/vacation";
 import { randomLook, randomName, type CritterLook } from "@shared/critter";
 import { CritterSprite, critterTexture } from "@shared/critter-sprite";
 import { draggable } from "@shared/drag";
@@ -183,6 +184,14 @@ function showPick() {
   hint.text = text.pick;
   heartRow.visible = false;
   albumButton.visible = true;
+  // The house is full: no new eggs until someone goes on vacation.
+  if (isHouseFull()) {
+    hint.text = "";
+    const card = houseFullCard();
+    card.position.set(512, 420);
+    overlay.addChild(card);
+    return;
+  }
   eggs = [212, 512, 812].map((x, i) => {
     const e = new EggView(5);
     e.position.set(x, 540);
