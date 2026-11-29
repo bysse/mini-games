@@ -201,7 +201,7 @@ interface Owned {
 let critters: Owned[] = [];
 let index = 0;
 let critter: CritterSprite;
-/** Things on the fur; follows the critter sprite's transform, in art pixels. */
+/** Things on the fur, in art pixels; lives in the critter's overlay so it breathes and hops along. */
 const onFur = new Container();
 const furTufts = new Container();
 const furDirt = new Container();
@@ -269,12 +269,12 @@ function setupCritter() {
   const c = critters[index];
   save("critter-spa:last", c.id);
   if (critter) {
-    critter.removeChild(onFur);
+    critter.overlay.removeChild(onFur);
     critter.destroy({ children: true });
   }
   critter = new CritterSprite(c.look, PX);
   critter.position.set(CX, CY);
-  critter.addChild(onFur);
+  critter.overlay.addChild(onFur);
   critterLayer.addChild(critter);
 
   paws.removeChildren().forEach((p) => p.destroy());
@@ -744,9 +744,6 @@ game.app.ticker.add((ticker) => {
   const dt = Math.min(ticker.deltaMS / 1000, 0.05);
   time += dt;
   critter.update(dt);
-  // Keep fur things glued to the (breathing, hopping) sprite.
-  onFur.position.copyFrom(critter.sprite.position);
-  onFur.scale.copyFrom(critter.sprite.scale);
   duck.y = RIM_Y - 18 + Math.sin(time * 2.4) * 3;
   duck.rotation = Math.sin(time * 1.7) * 0.06;
   furTufts.children.forEach((t, i) => {

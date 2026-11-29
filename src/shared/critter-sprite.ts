@@ -23,6 +23,12 @@ export function critterTexture(look: CritterLook, expression: Expression = "norm
  */
 export class CritterSprite extends Container {
   readonly sprite: Sprite;
+  /**
+   * Things drawn on the critter (bubbles, drops, mud, extra accessories), in
+   * art pixels from its centre. It follows the breathing squash and hops, so
+   * they stay glued to the fur. (Pixi sprites can't hold children.)
+   */
+  readonly overlay = new Container();
   private expression: Expression = "normal";
   private override: { expr: Expression; until: number } | null = null;
   private time = Math.random() * 10;
@@ -37,7 +43,8 @@ export class CritterSprite extends Container {
     this.sprite = new Sprite(critterTexture(look));
     this.sprite.anchor.set(0.5, 0.5);
     this.sprite.scale.set(pixel);
-    this.addChild(this.sprite);
+    this.addChild(this.sprite, this.overlay);
+    this.syncOverlay();
   }
 
   get size(): number {
@@ -75,12 +82,14 @@ export class CritterSprite extends Container {
         this.sprite.y = -Math.sin(t * Math.PI) * height;
         const squash = 1 + Math.sin(t * Math.PI * 2) * 0.06;
         this.sprite.scale.set(this.pixel / squash, this.pixel * squash);
+        this.syncOverlay();
       },
       ease.linear,
       this,
     );
     this.sprite.y = 0;
     this.bouncing = false;
+    this.syncOverlay();
   }
 
   /** Call every frame with seconds elapsed. */
@@ -103,7 +112,13 @@ export class CritterSprite extends Container {
     if (!this.bouncing) {
       const b = Math.sin(this.time * 2.2) * 0.025;
       this.sprite.scale.set(this.pixel * (1 + b), this.pixel * (1 - b));
+      this.syncOverlay();
     }
+  }
+
+  private syncOverlay() {
+    this.overlay.position.copyFrom(this.sprite.position);
+    this.overlay.scale.copyFrom(this.sprite.scale);
   }
 
   private refresh() {

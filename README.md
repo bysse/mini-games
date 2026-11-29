@@ -39,7 +39,7 @@ games/<id>/art.ts       pixel art for the game
 | `pixel-canvas.ts` | Text-grid pixel art for DOM pages (overview flags)                           |
 | `pixel-draw.ts`   | `PixelArt` – procedural pixel art (ellipses, polygons, lines, auto ink outline, shading helpers); use this for new, higher-resolution art |
 | `critter.ts`      | Parametric 48×48 kawaii critters (`CritterLook`: species, colour, eyes, mouth, cheeks, accessory, pattern, shiny) + expressions, `randomLook`, `randomName` |
-| `critter-sprite.ts` | `CritterSprite` (blinks, breathes, hops, reacts) and cached `critterTexture` |
+| `critter-sprite.ts` | `CritterSprite` (blinks, breathes, hops, reacts; `overlay` for things drawn on the fur that move with it) and cached `critterTexture` |
 | `effects.ts`      | Shared juice: `floatHearts`, `sparkleBurst`, `pixelBurst`, `confettiRain`, heart/sparkle art |
 | `collection.ts`   | The player's critters, shared by all games (hatched, made, cared for)       |
 | `nav.ts`          | Links between games: `gameHref(id, { critter, from })`, `?critter=`, back button returns to the calling game |
