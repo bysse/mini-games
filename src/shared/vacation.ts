@@ -1,7 +1,7 @@
 /**
  * The house holds at most MAX_CRITTERS critters. When it's full the Egg
- * Hatchery closes and Face Maker can't save new ones; instead critters in the
- * Doll House wish for a vacation. A critter that goes on vacation leaves the
+ * Hatchery closes and Face Maker can't save new ones. Once there are more than
+ * VACATION_FROM, critters in the Doll House wish for a vacation. A critter that goes on vacation leaves the
  * collection for good and sends a postcard, which the Doll House shows.
  */
 import { getCollection, removeCritter, type OwnedCritter } from "./collection";
@@ -14,8 +14,11 @@ import { type CardAction, messageCard } from "./ui";
 import type { Container } from "pixi.js";
 
 export const MAX_CRITTERS = 24;
+/** Above this many critters, every Doll House wish is a vacation, so the house slims down again. */
+export const VACATION_FROM = 12;
 
 export const isHouseFull = (): boolean => getCollection().length >= MAX_CRITTERS;
+export const wantsVacations = (): boolean => getCollection().length > VACATION_FROM;
 
 export type Destination = "beach" | "snow" | "camping";
 

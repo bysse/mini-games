@@ -24,7 +24,7 @@ import { drawCafeIcon } from "../critter-cafe/art";
 import { drawWayHomeCard } from "../way-home/art";
 import { drawBasket, drawPatch, drawProduce, type PlantKind } from "../garden/art";
 import { drawDestination, drawPackIcon } from "../pack-and-go/art";
-import { getPostcards, isHouseFull, type Postcard } from "@shared/vacation";
+import { getPostcards, type Postcard, wantsVacations } from "@shared/vacation";
 import {
   A,
   BED_TOP,
@@ -780,8 +780,13 @@ function tapCritter(c: Critter) {
   void c.sprite.hop(22);
   floatHearts(fx, c.sprite.x, c.sprite.y - 40, { count: 2, spread: 16, scale: 1.6 });
   chirp(c.owned.look, c.owned.name);
+  // Tapping a critter that already shows a wish is like tapping its bubble
+  // (no name tag then, so it doesn't cover the button that pops up).
+  if (!partyOn && wish?.c === c) return showWishPlace(wish.kind);
   const at = toRoot(c.sprite.x, c.sprite.y - 30 * C);
   void toast(ui, text.hi(c.owned.name.toUpperCase()), at.x, at.y - 40, { color: palette.lemon, ms: 500, fontSize: 40 });
+  // ...then it shows what it wishes for.
+  if (!partyOn) setTimeout(() => !partyOn && !c.sprite.destroyed && !c.sleeping && makeWish({ c }), 450);
 }
 
 // --- Radio dance party and floating bits
@@ -894,8 +899,8 @@ function makeWish(forced?: { c?: Critter; kind?: WishKind }): boolean {
   const c = forced?.c ?? awake[Math.floor(Math.random() * awake.length)];
   if (!c) return false;
   const kinds = (Object.keys(wishTargets) as WishKind[]).filter((k) => k !== "vacation" && !(k === "bath" && c.place.spot === "tub"));
-  // A full house makes critters dream of a trip, so there's room for new friends.
-  const vacation = isHouseFull() && Math.random() < 0.6;
+  // A crowded house makes every critter dream of a trip, so there's room for new friends.
+  const vacation = wantsVacations();
   const kind = forced?.kind ?? (vacation ? "vacation" : kinds[Math.floor(Math.random() * kinds.length)]);
 
   const bubble = new Container();

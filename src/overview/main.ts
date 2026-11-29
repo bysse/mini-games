@@ -5,6 +5,7 @@ import { pixelCanvas } from "../shared/pixel-canvas";
 import { getHighScore } from "../shared/storage";
 import { css } from "../shared/theme";
 import { flags } from "./flags";
+import { addGrownupPanel } from "./grownups";
 
 const grid = document.getElementById("games")!;
 const heading = document.querySelector<HTMLElement>(".title h1")!;
@@ -79,6 +80,8 @@ function render() {
 function choose(lang: Lang) {
   setLang(lang);
   render();
+addGrownupPanel(render);
 }
 
 render();
+addGrownupPanel(render);

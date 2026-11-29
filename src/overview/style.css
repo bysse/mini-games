@@ -214,3 +214,165 @@ body {
     text-align: center;
   }
 }
+
+/* --- Grown-up panel: a quiet gear in the corner, resets need press-and-hold. */
+.gear {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  width: 52px;
+  height: 52px;
+  padding: 8px;
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  opacity: 0.55;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.gear canvas {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.grownups {
+  width: min(680px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  color: var(--ink);
+  font-family: var(--font);
+  background: var(--paper);
+  border: 6px solid var(--ink);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+
+.grownups::backdrop {
+  background: rgb(59 45 74 / 0.45);
+}
+
+.grownups .panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+}
+
+.grownups h2 {
+  margin: 0;
+  font-size: 40px;
+  color: var(--pink-dark);
+}
+
+.reset-hint {
+  margin: 0;
+  font-size: 24px;
+}
+
+.reset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reset-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 10px;
+  background: var(--cream);
+  border: 4px solid var(--ink);
+}
+
+.reset-row.over {
+  margin-top: 4px;
+  background: #ffe1ea;
+}
+
+.reset-icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+
+.reset-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.reset-words strong {
+  font-size: 28px;
+  font-weight: normal;
+}
+
+.reset-words span {
+  font-size: 22px;
+  color: var(--pink-dark);
+}
+
+.hold {
+  position: relative;
+  flex-shrink: 0;
+  min-width: 150px;
+  min-height: 50px;
+  padding: 8px 12px;
+  overflow: hidden;
+  font: inherit;
+  font-size: 22px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.hold.danger {
+  background: #ffd0dc;
+}
+
+.hold .fill {
+  position: absolute;
+  inset: 0;
+  width: 0;
+  background: #ffe680;
+}
+
+.hold.danger .fill {
+  background: var(--pink);
+}
+
+.hold.holding .fill {
+  width: 100%;
+  transition: width var(--hold) linear;
+}
+
+.hold .words {
+  position: relative;
+}
+
+.hold:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.grownups .close {
+  align-self: center;
+  opacity: 1;
+}
+
+@media (max-width: 560px) {
+  .reset-row {
+    flex-wrap: wrap;
+  }
+  .hold {
+    width: 100%;
+  }
+}

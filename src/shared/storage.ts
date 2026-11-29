@@ -52,3 +52,27 @@ export function submitScore(gameId: string, score: number, { lowerIsBetter = fal
   save(`${gameId}:highscore`, score);
   return true;
 }
+
+/** Forget one saved value. */
+export function remove(key: string): void {
+  memory.delete(key);
+  try {
+    localStorage.removeItem(PREFIX + key);
+  } catch {
+    /* nothing stored */
+  }
+}
+
+/** All saved keys of this site (without the prefix). */
+export function keys(): string[] {
+  const out = new Set(memory.keys());
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(PREFIX)) out.add(k.slice(PREFIX.length));
+    }
+  } catch {
+    /* memory only */
+  }
+  return [...out];
+}

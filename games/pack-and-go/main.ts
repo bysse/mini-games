@@ -27,14 +27,14 @@ const text = strings({
   en: {
     title: "Pack & Go",
     nobody: "NO TRIPS YET",
-    nobodyWhy: "WHEN THE HOUSE IS FULL,\nCRITTERS WISH FOR A VACATION",
+    nobodyWhy: "WITH MORE THAN 12 CRITTERS,\nTHEY WISH FOR A VACATION",
     home: "TO THE HOUSE",
     bye: (n: string) => `BYE ${n}!`,
   },
   sv: {
     title: "Packa väskan",
     nobody: "INGA RESOR ÄN",
-    nobodyWhy: "NÄR HUSET ÄR FULLT VILL\nDJUREN ÅKA PÅ SEMESTER",
+    nobodyWhy: "MED FLER ÄN 12 DJUR VILL\nDE ÅKA PÅ SEMESTER",
     home: "TILL HUSET",
     bye: (n: string) => `HEJ DÅ ${n}!`,
   },
@@ -71,6 +71,8 @@ const traveller = getCollection().find((c) => c && c.look && c.id === critterPar
 const TRIPS_KEY = `${GAME_ID}:trips`;
 const trips = Math.max(0, load<number>(TRIPS_KEY, 0) | 0);
 const SIZES: [number, number][] = [
+  [3, 2],
+  [4, 2],
   [4, 3],
   [5, 3],
   [5, 4],
@@ -79,6 +81,9 @@ const SIZES: [number, number][] = [
   [7, 5],
 ];
 const [COLS, ROWS] = SIZES[Math.min(trips, SIZES.length - 1)];
+/** The first trips are gentler: clothes already lie the right way round, and help comes sooner. */
+const EASY = trips < 3;
+const HINT_AFTER = EASY ? 4 : 9;
 const dest: Destination = pick(["beach", "snow", "camping"] as Destination[]);
 
 // --- Pieces
@@ -115,7 +120,7 @@ function layout() {
     critterPos = { x: v.x + 170, y: v.y + 210 };
     const areaW = v.width - 80;
     const areaH = v.height * 0.36;
-    cellPx = Math.floor(Math.min(areaW / COLS, areaH / ROWS, 110));
+    cellPx = Math.floor(Math.min(areaW / COLS, areaH / ROWS, 140));
     gridX = v.x + (v.width - COLS * cellPx) / 2;
     gridY = v.y + 360;
     const trayTop = gridY + ROWS * cellPx + 60;
@@ -125,7 +130,7 @@ function layout() {
     const left = v.x + v.width * 0.44;
     const areaW = v.x + v.width - 40 - left;
     const areaH = v.height - 150;
-    cellPx = Math.floor(Math.min(areaW / COLS, areaH / ROWS, 100));
+    cellPx = Math.floor(Math.min(areaW / COLS, areaH / ROWS, 140));
     gridX = left + (areaW - COLS * cellPx) / 2;
     gridY = v.y + 110 + (areaH - ROWS * cellPx) / 2;
     tray = { x: v.x + 40, y: v.y + 360, w: left - 80 - v.x, h: v.height - 400 };
@@ -422,8 +427,8 @@ function start() {
       sprite.anchor.set(0.5);
       view.addChild(sprite);
       pieceLayer.addChild(view);
-      // Clothes lie on the rug at a random turn, so turning them is part of the puzzle.
-      const rot = Math.floor(Math.random() * 4);
+      // Clothes lie on the rug at a random turn, so turning them is part of the puzzle (not at first).
+      const rot = EASY ? sol.rot : Math.floor(Math.random() * 4);
       const p: Piece = { g: sol.garment, rot, cells: turned(sol.garment.cells, rot), view, sprite, placed: null, solution: sol, wobble: 0 };
       syncSprite(p);
       makeDraggable(p);
@@ -478,8 +483,8 @@ app.ticker.add((ticker: Ticker) => {
   if (!traveller || busy) return;
   idle += dt;
   // Stuck for a while: show where one loose piece goes, and wiggle it.
-  if (idle > 9) {
-    idle = 4;
+  if (idle > HINT_AFTER) {
+    idle = HINT_AFTER - 5;
     const free = pieces.find((p) => !p.placed && p.solution.cells.every(([x, y]) => !occ[p.solution.row + y][p.solution.col + x]));
     if (free) {
       hintLayer.clear();
