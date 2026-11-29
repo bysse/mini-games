@@ -85,3 +85,9 @@ addGrownupPanel(render);
 
 render();
 addGrownupPanel(render);
+
+// Offline support for the installed home-screen app. Registered from the overview
+// (the app's start page) so the worker sits at the site root and covers every game.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
