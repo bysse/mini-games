@@ -18,6 +18,7 @@ import { drawWingsIcon } from "../sky-hop/art";
 import { drawRainbowSlideIcon } from "../rainbow-slide/art";
 import { drawPenguinSlideIcon } from "../penguin-slide/art";
 import { drawStarrySkyIcon } from "../starry-sky/art";
+import { drawOwlNightHuntIcon } from "../owl-night-hunt/art";
 import { C, drawCards, drawGoArrow, drawPuff, F, roomDesign } from "./art";
 import { GAME_ID, boing, critters, floatSprite, fx, rx, tappable, tex, world } from "./scene";
 import { TUB_X, cake, gate, table, gateClosed, gateOpen, itemOf, nestEgg, nestLook, patch, roomOf, stove, toyBox, toyClosed, toyOpen, tubBack, tubFront, vanity, wobbleEgg } from "./furniture";
@@ -155,11 +156,13 @@ const wingsTex = tex(drawWingsIcon());
 const rainbowTex = tex(drawRainbowSlideIcon());
 const penguinTex = tex(drawPenguinSlideIcon());
 const starryTex = tex(drawStarrySkyIcon());
+const owlHuntTex = tex(drawOwlNightHuntIcon());
 export const traitGames: TraitGame[] = [
   { has: hasWings, icon: () => wingsTex, iconScale: 3, game: "sky-hop" },
   { has: (look) => look.species === "unicorn", icon: () => rainbowTex, iconScale: 4, game: "rainbow-slide" },
   { has: (look) => look.species === "penguin", icon: () => penguinTex, iconScale: 4, game: "penguin-slide" },
   { has: (look) => look.pattern === "stars", icon: () => starryTex, iconScale: 4, game: "starry-sky" },
+  { has: (look) => look.species === "owl", icon: () => owlHuntTex, iconScale: 3, game: "owl-night-hunt" },
 ];
 
 /** Show the trait games a critter can play over its head; false if it has none. */
