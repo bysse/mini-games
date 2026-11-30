@@ -15,7 +15,7 @@ import { toast } from "@shared/ui";
 import { C, F, HOUSE_TUB_W, HOUSE_X, roomDesign, SLIDE_END, SLIDE_TOP } from "./art";
 import { GAME_ID, GROUND_Y, HOUSE_R, ROOM_COUNT, SNOWMAN_X, boing, critterLayer, critters, dragging, floatSprite, fx, game, inBox, noteTex, roomAt, rx, state, tappable, text, toRoot, toWorld, ui, winter, zTex } from "./scene";
 import type { XY } from "./scene";
-import { BED_STAND, FLOOR, S, SOFA_STAND, TUB_SCALE, TUB_X, ball, bed, cake, gate, patch, radio, slide, sofa, stove, table, toyBox, tubBack, tubFront, tubTop, vanity } from "./furniture";
+import { FLOOR, S, TUB_SCALE, TUB_X, ball, bed, bedStand, cake, gate, itemOf, patch, radio, roomOf, saveLayout, slide, sofa, sofaStand, stove, table, toyBox, tubBack, tubFront, tubTop, vanity } from "./furniture";
 import { cafePortal, gardenPortal, gatePortal, hidePortal, mirrorPortal, spaPortal, toyPortal } from "./portals";
 import { zoomTarget } from "./zoom";
 import { grantWish, makeWish, showWishPlace, wish } from "./wishes";
@@ -200,6 +200,8 @@ export const tubSpan = () => {
 };
 export function clampFx(room: number, f: number, spot: Spot = "floor"): number {
   if (room === YARD) return lawnSpot(f, YARD_FEET).x;
+  // On the bed or sofa it sits where the furniture is, which may be close to a wall.
+  if (spot === "bed" || spot === "sofa") return Math.max(0, Math.min(1, f));
   let x = Math.max(margin(room), Math.min(1 - margin(room), f));
   if (room === 5 && spot === "floor") {
     const [a, b] = tubSpan();
@@ -211,8 +213,8 @@ export function clampFx(room: number, f: number, spot: Spot = "floor"): number {
 export const fxAt = (room: number, x: number, spot: Spot = "floor") => clampFx(room, (x - roomDesign(room).x) / roomDesign(room).w, spot);
 
 export function feetY(p: Place): number {
-  if (p.spot === "bed") return BED_STAND;
-  if (p.spot === "sofa") return SOFA_STAND;
+  if (p.spot === "bed") return bedStand();
+  if (p.spot === "sofa") return sofaStand();
   if (p.spot === "tub") return tubTop + 6 * C; // sits high enough that eyes and mouth clear the foam
   if (p.spot === "yard") return yardFeet(p).y;
   return S[p.room];
@@ -247,7 +249,10 @@ export function freeSpot(): Place {
 export function addCritterToHouse(owned: OwnedCritter) {
   const saved = places[owned.id];
   // Yard places stay as saved: where they show depends on the view (see lawnSpot).
-  const p: Place = !validPlace(saved) ? freeSpot() : saved.room === YARD ? saved : { ...saved, fx: clampFx(saved.room, saved.fx, saved.spot) };
+  let p: Place = !validPlace(saved) ? freeSpot() : saved.room === YARD ? saved : { ...saved, fx: clampFx(saved.room, saved.fx, saved.spot) };
+  // A bed or sofa place belongs in the room that piece of furniture is in now.
+  const seat = p.spot === "bed" ? bed : p.spot === "sofa" ? sofa : null;
+  if (seat && p.room !== roomOf(seat)) p = { room: roomOf(seat), fx: fxAt(roomOf(seat), seat.x, p.spot), spot: p.spot };
   const sprite = new CritterSprite(owned.look, C);
   const c: Critter = { owned, sprite, place: p, sleeping: p.spot === "bed" };
   const [x, y] = targetPos(p);
@@ -307,6 +312,13 @@ export function makeDraggable(c: Critter) {
 }
 
 
+/** A floor x beside a piece of furniture: on its left, or its right if that's too close to the wall. */
+export function beside(s: Sprite, k: number): number {
+  const r = roomDesign(roomOf(s));
+  const x = s.x - s.width * k;
+  return x >= r.x + C * 26 ? x : s.x + s.width * k;
+}
+
 export function drop(c: Critter, p: XY) {
   let next: Place;
   let after: (() => void) | null = null;
@@ -315,15 +327,15 @@ export function drop(c: Critter, p: XY) {
   c.sleeping = false;
   const near = (s: Sprite, k: number) => Math.max(s.x - s.width * k, Math.min(s.x + s.width * k, p.x));
   if (inBox(p, bed)) {
-    next = { room: 0, fx: fxAt(0, near(bed, 0.3)), spot: "bed" };
+    next = { room: roomOf(bed), fx: fxAt(roomOf(bed), near(bed, 0.3), "bed"), spot: "bed" };
     c.sleeping = true;
   } else if (inBox(p, sofa)) {
-    next = { room: 2, fx: fxAt(2, near(sofa, 0.3)), spot: "sofa" };
+    next = { room: roomOf(sofa), fx: fxAt(roomOf(sofa), near(sofa, 0.3), "sofa"), spot: "sofa" };
   } else if (inBox(p, tubFront, 16) || inBox(p, tubBack, 16)) {
     next = { room: 5, fx: fxAt(5, Math.max(TUB_X - 30, Math.min(TUB_X + 30, p.x)), "tub"), spot: "tub" };
     after = () => spaPortal(c);
   } else if (inBox(p, vanity, 16)) {
-    next = { room: 0, fx: fxAt(0, vanity.x - vanity.width * 0.9), spot: "floor" };
+    next = { room: roomOf(vanity), fx: fxAt(roomOf(vanity), beside(vanity, 0.9)), spot: "floor" };
     after = () => mirrorPortal(c);
   } else if (inBox(p, gate, 10)) {
     // The critter waits by the playroom wall nearest the gate.
@@ -336,10 +348,10 @@ export function drop(c: Critter, p: XY) {
     next = { room: 3, fx: fxAt(3, stove.x + stove.width * 0.9), spot: "floor" };
     after = () => cafePortal(c);
   } else if (inBox(p, table, 8) || inBox(p, cake, 8)) {
-    next = { room: 3, fx: fxAt(3, table.x), spot: "floor" };
+    next = { room: roomOf(table), fx: fxAt(roomOf(table), table.x), spot: "floor" };
     after = () => (boing(cake), munch(c));
   } else if (inBox(p, toyBox, 8)) {
-    next = { room: 4, fx: fxAt(4, toyBox.x - toyBox.width * 0.85), spot: "floor" };
+    next = { room: roomOf(toyBox), fx: fxAt(roomOf(toyBox), beside(toyBox, 0.85)), spot: "floor" };
     after = toyPortal;
   } else if (inBox(p, slide, 8)) {
     next = { room: 4, fx: fxAt(4, slide.x + SLIDE_END[0] * F + 26), spot: "floor" };
@@ -392,7 +404,10 @@ export function tapCritter(c: Critter) {
   hidePortal();
   if (c.sleeping) {
     // Hop down beside the bed: dropping it straight below would land in the bed again.
-    drop(c, c.place.spot === "bed" ? { x: bed.x + bed.width / 2 + 30, y: S[0] } : { x: c.sprite.x, y: S[0] });
+    const r = roomDesign(roomOf(bed));
+    const right = bed.x + bed.width / 2 + 30;
+    const x = right <= r.x + r.w - C * 26 ? right : bed.x - bed.width / 2 - 30;
+    drop(c, c.place.spot === "bed" ? { x, y: S[roomOf(bed)] } : { x: c.sprite.x, y: S[0] });
     return;
   }
   // A dozing or busy critter stops what it's doing and says hi.
@@ -427,7 +442,7 @@ export const munch = (c: Critter) => {
 
 tappable(cake, () => {
   boing(cake);
-  roomReact(3, munch);
+  roomReact(roomOf(table), munch);
   tone({ freq: 700, slideTo: 1000, duration: 0.12, type: "square", volume: 0.06 });
 });
 export let ballBusy = false;
@@ -438,7 +453,8 @@ tappable(ball, () => {
   ballBusy = true;
   const y0 = ball.y;
   const x0 = ball.x;
-  const dir = ball.x > rx(4, 0.5) ? -1 : 1; // rolls between the slide and the toy box
+  const it = itemOf(ball);
+  const dir = ball.x > rx(it.room, 0.5) ? -1 : 1; // rolls towards the middle of the room
   tone({ freq: 400, slideTo: 700, duration: 0.1, type: "square", volume: 0.06 });
   void tween(
     1100,
@@ -448,8 +464,13 @@ tappable(ball, () => {
     },
     ease.linear,
     ball,
-  ).then(() => (ballBusy = false));
-  roomReact(4, (c) => {
+  ).then(() => {
+    ballBusy = false;
+    // It stays where it rolled to.
+    it.fx = (ball.x - roomDesign(it.room).x) / roomDesign(it.room).w;
+    saveLayout();
+  });
+  roomReact(it.room, (c) => {
     c.sprite.react("happy", 600);
     void c.sprite.hop(24);
   });
@@ -718,7 +739,7 @@ export interface Idle {
 const idleReady = (c: Critter) => !dragging(c) && !c.sleeping && !c.walk && !c.playing && !c.idle && wish?.c !== c;
 
 /** Feet of the ball at rest (its taps roll it sideways but always land it here). */
-const BALL_Y = FLOOR(4);
+const ballY = () => FLOOR(roomOf(ball));
 /** Where the mirror's glass is, in the world (the vanity is anchored at its bottom centre). */
 const mirrorGlass = (): XY => ({ x: vanity.x, y: vanity.y - 32 * F });
 
@@ -735,18 +756,24 @@ function idleSpot(c: Critter, kind: IdleKind): Place | null {
   const p = c.place;
   if (kind === "nap") {
     if (p.spot === "sofa") return p;
-    if (p.room !== 2 || p.spot !== "floor") return null;
+    const room = roomOf(sofa);
+    if (p.room !== room || p.spot !== "floor") return null;
     const x = sofaSeat(c);
-    return x === null ? null : { room: 2, fx: fxAt(2, x, "sofa"), spot: "sofa" };
+    return x === null ? null : { room, fx: fxAt(room, x, "sofa"), spot: "sofa" };
   }
   if (p.spot !== "floor" || state.isNight) return null;
   if (kind === "ball") {
-    if (p.room !== 4 || ballBusy || critters.some((o) => o.idle?.kind === "ball" || o.walk?.idle === "ball")) return null;
-    const side = c.sprite.x < ball.x ? -1 : 1;
-    return { room: 4, fx: fxAt(4, ball.x + side * C * 30), spot: "floor" };
+    const room = roomOf(ball);
+    if (p.room !== room || ballBusy || critters.some((o) => o.idle?.kind === "ball" || o.walk?.idle === "ball")) return null;
+    const r = roomDesign(room);
+    let x = ball.x + (c.sprite.x < ball.x ? -1 : 1) * C * 30;
+    // Not into the wall: the other side of the ball, then.
+    if (x < r.x + C * 26 || x > r.x + r.w - C * 26) x = 2 * ball.x - x;
+    return { room, fx: fxAt(room, x), spot: "floor" };
   }
-  if (p.room !== 0 || critters.some((o) => o.idle?.kind === "mirror" || o.walk?.idle === "mirror")) return null;
-  return { room: 0, fx: fxAt(0, vanity.x - vanity.width * 0.9), spot: "floor" };
+  const room = roomOf(vanity);
+  if (p.room !== room || critters.some((o) => o.idle?.kind === "mirror" || o.walk?.idle === "mirror")) return null;
+  return { room, fx: fxAt(room, beside(vanity, 0.9)), spot: "floor" };
 }
 
 /** Send a critter off to do something at the furniture: a short hop over, then the activity. */
@@ -776,7 +803,7 @@ export function beginIdle(c: Critter, kind: IdleKind) {
     s.react("blink", 0);
     tone({ freq: 392, slideTo: 262, duration: 0.5, type: "sine", volume: 0.04 }); // a sleepy sigh
   } else if (kind === "mirror") {
-    s.lookToward(1, c.idle.dur);
+    s.lookToward(Math.sign(vanity.x - s.x) || 1, c.idle.dur);
     s.react("happy", c.idle.dur * 1000);
   } else {
     s.lookToward(Math.sign(ball.x - s.x), c.idle.dur);
@@ -789,7 +816,7 @@ export function endIdle(c: Critter) {
   const it = c.idle;
   if (!it) return;
   c.idle = null;
-  if (it.kind === "ball") ball.y = BALL_Y;
+  if (it.kind === "ball") ball.y = ballY();
   if (!c.sleeping) c.sprite.calm();
 }
 
@@ -808,7 +835,7 @@ function tickIdleOne(c: Critter, dt: number) {
       tone({ freq: 330 + n * 50, duration: 0.06, type: "triangle", volume: 0.05 });
     }
     const k = (it.t % BOUNCE) / BOUNCE;
-    ball.y = BALL_Y - Math.sin(k * Math.PI) * 26 * F;
+    ball.y = ballY() - Math.sin(k * Math.PI) * 26 * F;
     ball.rotation += dt * 4 * Math.sign(ball.x - s.x || 1);
   } else if (it.kind === "mirror") {
     // Peeks into the mirror: a twinkle on the glass, a happy wiggle and hearts.

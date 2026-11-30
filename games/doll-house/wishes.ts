@@ -8,7 +8,7 @@ import { drawPackIcon } from "../pack-and-go/art";
 import { wantsVacations } from "@shared/vacation";
 import { C, drawCake, drawThought, drawWishIcon, THOUGHT_CENTER } from "./art";
 import { boing, critters, dragging, fx, state, tex } from "./scene";
-import { bed, cake, radio, slide, tubFront } from "./furniture";
+import { bed, cake, radio, roomOf, slide, table, tubFront } from "./furniture";
 import { from, showPortal } from "./portals";
 import { zoomTo } from "./zoom";
 import type { Critter } from "./critters";
@@ -29,14 +29,15 @@ export const WISH_GAP = 60;
 /** How long a wish waits before drifting away. */
 export const WISH_LIFE = 40;
 export const thoughtTex = tex(drawThought());
-export const wishTargets: Record<WishKind, { room: number; thing: () => Sprite; icon: () => Texture }> = {
-  bath: { room: 5, thing: () => tubFront, icon: () => tex(drawWishIcon("bath")) },
-  sleep: { room: 0, thing: () => bed, icon: () => tex(drawWishIcon("sleep")) },
-  eat: { room: 3, thing: () => cake, icon: () => tex(drawCake()) },
-  slide: { room: 4, thing: () => slide, icon: () => tex(drawWishIcon("slide")) },
-  dance: { room: 2, thing: () => radio, icon: () => tex(drawWishIcon("dance")) },
+/** Where each wish comes true: the room is wherever that piece of furniture is now. */
+export const wishTargets: Record<WishKind, { room: () => number; thing: () => Sprite; icon: () => Texture }> = {
+  bath: { room: () => 5, thing: () => tubFront, icon: () => tex(drawWishIcon("bath")) },
+  sleep: { room: () => roomOf(bed), thing: () => bed, icon: () => tex(drawWishIcon("sleep")) },
+  eat: { room: () => roomOf(table), thing: () => cake, icon: () => tex(drawCake()) },
+  slide: { room: () => 4, thing: () => slide, icon: () => tex(drawWishIcon("slide")) },
+  dance: { room: () => roomOf(radio), thing: () => radio, icon: () => tex(drawWishIcon("dance")) },
   // Only when the house is full: granted by packing the suitcase in Pack & Go.
-  vacation: { room: -1, thing: () => bed, icon: () => tex(drawWishIcon("vacation")) },
+  vacation: { room: () => -1, thing: () => bed, icon: () => tex(drawWishIcon("vacation")) },
 };
 export let wish: Wish | null = null;
 export let wishTimer = 10; // seconds into a visit before the first wish: soon, kids are impatient
@@ -87,8 +88,9 @@ export function showWishPlace(kind: WishKind) {
     return;
   }
   const t = wishTargets[kind];
-  const here = wish?.c.place.room === t.room;
-  if (state.zoomRoom !== null && !(here && state.zoomRoom === t.room)) zoomTo(here ? t.room : null);
+  const room = t.room();
+  const here = wish?.c.place.room === room;
+  if (state.zoomRoom !== null && !(here && state.zoomRoom === room)) zoomTo(here ? room : null);
   const s = t.thing();
   setTimeout(() => {
     boing(s);

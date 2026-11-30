@@ -12,7 +12,7 @@ import { drawBasket, drawProduce, type PlantKind } from "../garden/art";
 import { A, C, drawBlanket, drawVase, F, HOUSE_X } from "./art";
 import { GAME_ID, GROUND_Y, critters, furnFront, fx, game, ground, hooks, place, state, tappable, tex, toWorld, ui, world } from "./scene";
 import type { XY } from "./scene";
-import { table } from "./furniture";
+import { attach, table, tableItem } from "./furniture";
 import { BLANKET_Y, PARTY_CX, zoomTo } from "./zoom";
 import { endWish } from "./wishes";
 import { CENTER_ABOVE_FEET, danceParty, targetPos } from "./critters";
@@ -70,6 +70,7 @@ export const VASE_KEY = `${GAME_ID}:vase`;
 export let vaseFlowers = load<string[]>(VASE_KEY, []);
 if (!Array.isArray(vaseFlowers)) vaseFlowers = [];
 export const vase = place(tex(drawVase(vaseFlowers)), table.x + 34, table.y - 18 * F + 4, F);
+attach(tableItem, vase);
 export function refreshVase() {
   vase.visible = vaseFlowers.length > 0;
   if (vase.visible) vase.texture = tex(drawVase(vaseFlowers));

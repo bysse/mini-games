@@ -15,6 +15,7 @@
  *   yard       ball games for critters out on the lawn
  *   visitors   a bird, a mouse or a butterfly drops by
  *   props      curtains, fridge snacks and bath bubbles to tap
+ *   arrange    hold furniture until it wiggles, then carry it somewhere else
  */
 import "@shared/base.css";
 import { Container, Sprite, Ticker } from "pixi.js";
@@ -24,7 +25,7 @@ import { palette } from "@shared/theme";
 import { toast } from "@shared/ui";
 import { roomDesign, THOUGHT_CENTER } from "./art";
 import { app, critters, state, text, ui, world } from "./scene";
-import { ball, bed, cake, drawLighting, fridge, gate, nestEgg, patch, radio, slide, sofa, stove, table, tickEgg, toyBox, tubBack, vanity } from "./furniture";
+import { ball, bathLamp, bed, bedLamp, cake, drawLighting, fridge, gate, items, kitchenLamp, livingLamp, nestEgg, nightLight, patch, plant, playLamp, radio, slide, sofa, stove, table, tickEgg, toyBox, tubBack, vanity } from "./furniture";
 import { nestPortal, tickPortal } from "./portals";
 import { updateZoomUi, zoomTo } from "./zoom";
 import { makeWish, thoughtTex, tickWish, wish } from "./wishes";
@@ -36,6 +37,7 @@ import { drawGround, tickSeason } from "./seasons";
 import { tickYard, yardBusy } from "./yard";
 import { tickVisitors, visit, type VisitorKind } from "./visitors";
 import { bubbles, curtains, fridgeIsOpen, snacks, spawnBubble, tickProps } from "./props";
+import { tickArrange } from "./arrange";
 
 // --- Start
 
@@ -73,6 +75,7 @@ app.ticker.add((ticker: Ticker) => {
   tickDance(dt);
   tickRadio(dt);
   tickProps(dt);
+  tickArrange(dt);
 });
 
 // Positions on screen for automated browser tests (dev server only).
@@ -81,7 +84,7 @@ if (import.meta.env.DEV) {
     const g = world.toGlobal({ x, y });
     return { x: Math.round(g.x), y: Math.round(g.y) };
   };
-  const things: Record<string, Sprite | Container> = { bed, sofa, vanity, slide, ball, fridge, stove, tub: tubBack, radio, nest: nestEgg, toyBox, cake, table, gate, patch };
+  const things: Record<string, Sprite | Container> = { bed, sofa, vanity, slide, ball, fridge, stove, tub: tubBack, radio, nest: nestEgg, toyBox, cake, table, gate, patch, plant, bedLamp, livingLamp, nightLight, kitchenLamp, playLamp, bathLamp };
   (window as unknown as { dollHouse: unknown }).dollHouse = {
     critter: (id: string) => {
       const c = critters.find((k) => k.owned.id === id)!;
@@ -99,6 +102,8 @@ if (import.meta.env.DEV) {
     get zoom() {
       return state.zoomRoom;
     },
+    /** Where each movable piece of furniture is: its room and position across it. */
+    furniture: () => Object.fromEntries(items.map((it) => [it.id, { room: it.room, fx: Math.round(it.fx * 1000) / 1000 }])),
     wish: (id?: string, kind?: WishKind) => makeWish({ c: critters.find((k) => k.owned.id === id), kind }),
     party: () => startParty(),
     get partyOn() {

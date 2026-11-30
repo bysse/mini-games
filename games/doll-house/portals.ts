@@ -15,7 +15,7 @@ import { drawWayHomeCard } from "../way-home/art";
 import { drawPatch } from "../garden/art";
 import { drawCards, drawGoArrow, drawPuff, F, roomDesign } from "./art";
 import { GAME_ID, boing, critters, floatSprite, fx, rx, tappable, tex, world } from "./scene";
-import { TUB_X, gate, gateClosed, gateOpen, nestEgg, nestLook, patch, stove, toyBox, toyClosed, toyOpen, tubBack, tubFront, vanity, wobbleEgg } from "./furniture";
+import { TUB_X, gate, gateClosed, gateOpen, itemOf, nestEgg, nestLook, patch, roomOf, stove, toyBox, toyClosed, toyOpen, tubBack, tubFront, vanity, wobbleEgg } from "./furniture";
 import type { Critter } from "./critters";
 
 // --- Portals to the other games (buttons live in the world but keep their screen size)
@@ -81,7 +81,7 @@ export const spaPortal = (c?: Critter) =>
     href: gameHref("critter-spa", { ...from, critter: c?.owned.id }),
   });
 export const mirrorPortal = (c?: Critter) =>
-  showPortal(vanity.x - 20, roomDesign(0).y + 40, {
+  showPortal(vanity.x - 20, roomDesign(roomOf(vanity)).y + 40, {
     icon: critterTexture({ ...lookOf(c), accessory: c ? c.owned.look.accessory : "crown" }),
     iconScale: 1.9,
     href: gameHref("face-maker", { ...from, critter: c?.owned.id }),
@@ -123,8 +123,9 @@ export const toyPortal = () => {
     if (!toyBox.destroyed) toyBox.texture = toyClosed;
   }, 2500);
   showPortal(
-    rx(4, 0.62),
-    roomDesign(4).y + 40,
+    // Both buttons side by side over the toy box's room, a little left of the box.
+    rx(itemOf(toyBox).room, Math.max(0.3, Math.min(0.7, itemOf(toyBox).fx - 0.145))),
+    roomDesign(itemOf(toyBox).room).y + 40,
     { icon: tex(drawBubble(palette.sky)), iconScale: 2, href: gameHref("bubble-pop", from) },
     { icon: tex(drawCards()), iconScale: 3, href: gameHref("critter-match", from) },
   );

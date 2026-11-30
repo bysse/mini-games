@@ -159,10 +159,15 @@ export function place(t: Texture, x: number, y: number, scale: number, layer: Co
   return s;
 }
 
+/** Things held down long enough to be picked up (see arrange.ts): letting go isn't a tap. */
+export const longPressed = new WeakSet<Container>();
+
 export function tappable(s: Container, onTap: () => void) {
   s.eventMode = "static";
   s.cursor = "pointer";
-  s.on("pointertap", onTap);
+  s.on("pointertap", () => {
+    if (!longPressed.has(s)) onTap();
+  });
 }
 
 /**

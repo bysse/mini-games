@@ -12,7 +12,7 @@ import { A, drawMoon, drawSnowman, drawSun, drawXmasTree, F, HOUSE_X, HOUSE_Y } 
 import { pickWeather, type WeatherKind } from "./weather";
 import { GROUND_Y, NIGHT_KEY, SEASON, SNOWMAN_X, boing, critters, dragging, furnBack, fx, game, ground, hooks, place, rx, sky, startHold, state, tappable, tex, ui, weather, winter } from "./scene";
 import type { NightHold, XY } from "./scene";
-import { FLOOR, bed, drawLighting, lamps } from "./furniture";
+import { FLOOR, addObstacle, bed, drawLighting, lamps } from "./furniture";
 import { drop, isFree, tapCritter, type Critter } from "./critters";
 
 // --- Day / night, sky, grass and weather
@@ -122,6 +122,7 @@ roofLights.eventMode = "none";
 export const lightSpots: XY[] = [];
 if (isChristmasTime()) {
   const tree = place(tex(drawXmasTree()), rx(1, 0.62), FLOOR(1), F);
+  addObstacle(tree, 1);
   tappable(tree, () => {
     boing(tree);
     sparkleBurst(fx, tree.x, tree.y - tree.height * 0.6, { count: 8, dist: 45, scale: 2.2 });
