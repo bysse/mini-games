@@ -3,7 +3,7 @@
  * a short summary of the progress and the saved keys a reset forgets.
  * Critters, postcards and the Doll House are only cleared by "start over".
  */
-import { HATCHES_KEY, nestsResting } from "../../games/egg-hatchery/limit";
+import { BROODERS_KEY, HATCHES_KEY, nestsResting } from "../../games/egg-hatchery/limit";
 import { getCollection } from "./collection";
 import type { Lang } from "./i18n";
 import { keys, load, remove } from "./storage";
@@ -64,7 +64,7 @@ export const PROGRESS: Progress[] = [
   {
     // Resting nests (recent hatch times); a reset fills them with eggs again.
     id: "egg-hatchery",
-    keys: [HATCHES_KEY],
+    keys: [HATCHES_KEY, BROODERS_KEY],
     summary: (l) => {
       const n = nestsResting();
       return n ? say(l, `${n} ${n === 1 ? "NEST" : "NESTS"} RESTING`, `${n} ${n === 1 ? "BO VILAR" : "BON VILAR"}`) : null;

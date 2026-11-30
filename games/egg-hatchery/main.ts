@@ -97,6 +97,7 @@ const heartFull = heartTexture(palette.pink);
 const heartEmpty = heartTexture(0xffffff);
 const clockTex = Array.from({ length: CLOCK_FRAMES + 1 }, (_, i) => artTexture(drawClock(i / CLOCK_FRAMES)));
 const zTex = artTexture(drawZ());
+const arrowTex = artTexture(drawArrow());
 
 // --- An egg sitting in a nest. Container origin = egg bottom centre, units = art pixels.
 class EggView extends Container {
@@ -450,7 +451,6 @@ function refreshFaceRow() {
   row.addChild(panel(width, 132, light(palette.peach, 0.35)));
   shown.forEach((owned, i) => row.addChild(faceButton(owned, (i - (shown.length - 1) / 2) * step)));
   if (pages > 1) {
-    const arrowTex = artTexture(drawArrow());
     const turn = (d: number) => {
       rowPage += d;
       tone({ freq: 500, duration: 0.06, type: "square", volume: 0.05 });
@@ -784,7 +784,6 @@ function renderAlbum() {
   overlay.addChild(close);
 
   if (pages > 1) {
-    const arrowTex = artTexture(drawArrow());
     const prev = new IconButton(arrowTex, () => turnPage(-1), { size: 96, iconScale: 3 });
     prev.icon.scale.x = -3;
     prev.position.set(game.view.x + 70, 385);
