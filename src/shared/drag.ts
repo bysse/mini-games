@@ -34,6 +34,7 @@ export function draggable(game: Game, target: Container, handlers: DragHandlers)
     stage.on("globalpointermove", move);
     stage.on("pointerup", up);
     stage.on("pointerupoutside", up);
+    stage.on("pointercancel", up); // the system took the touch away: end the drag too
   };
   const move = (e: FederatedPointerEvent) => {
     if (e.pointerId !== pointerId) return;
@@ -47,6 +48,7 @@ export function draggable(game: Game, target: Container, handlers: DragHandlers)
     stage.off("globalpointermove", move);
     stage.off("pointerup", up);
     stage.off("pointerupoutside", up);
+    stage.off("pointercancel", up);
     handlers.onEnd?.(local(e));
   };
 
@@ -56,5 +58,6 @@ export function draggable(game: Game, target: Container, handlers: DragHandlers)
     stage.off("globalpointermove", move);
     stage.off("pointerup", up);
     stage.off("pointerupoutside", up);
+    stage.off("pointercancel", up);
   };
 }
