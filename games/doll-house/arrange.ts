@@ -5,9 +5,9 @@ import { tone } from "@shared/sound";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { F, roomDesign } from "./art";
-import { ROOM_COUNT, boing, critters, dragging, furnBack, fx, game, longPressed, state, toWorld } from "./scene";
+import { ROOM_COUNT, boing, critters, dragging, furnBack, fx, game, longPressed, rx, state, toWorld } from "./scene";
 import type { XY } from "./scene";
-import { drawLighting, items, lamps, moveItemTo, mountY, saveLayout, setCarried, setItem, spotFor, type Item } from "./furniture";
+import { drawLighting, halfW, items, lamps, layerSmall, moveItemTo, mountY, saveLayout, setCarried, setItem, spotFor, type Item } from "./furniture";
 import { ballBusy, endIdle, fxAt, savePlaces, stopStroll, targetPos, type Critter, type IdleKind, type Spot } from "./critters";
 import { hidePortal } from "./portals";
 
@@ -15,8 +15,9 @@ import { hidePortal } from "./portals";
  * Rearranging: hold a movable piece of furniture until it wiggles, then drag
  * it anywhere in the house. Let go and it settles on the floor (or ceiling, or
  * wall) of the room under it, nudged a little if it almost fits; with no space
- * there it springs back. Critters in the bed or on the sofa ride along. A short
- * tap still does the furniture's usual thing.
+ * there it springs back. A big piece dropped onto another big one swaps places
+ * with it; small pieces just stand in front of big ones. Critters in the bed or
+ * on the sofa ride along. A short tap still does the furniture's usual thing.
  */
 
 const HOLD_MS = 450;
@@ -54,35 +55,82 @@ function roomUnder(p: XY): number | null {
   return null;
 }
 
-function lift(it: Item, s: Container) {
-  if (carry || state.picnic || (it.id === "ball" && ballBusy)) return;
-  longPressed.add(s);
-  hidePortal();
-  // Whatever critters were about to do at it stops; nappers on the sofa doze on.
+type Riders = { c: Critter; dx: number; dy: number }[];
+
+/** Whatever critters were about to do at an item stops (nappers on the sofa doze on); who's in the bed or on the sofa rides along. */
+function disturb(it: Item): Riders {
   const kind = ACTIVITY[it.id];
   for (const c of critters) {
     if (kind && c.walk?.idle === kind) stopStroll(c);
     if (kind && kind !== "nap" && c.idle?.kind === kind) endIdle(c);
   }
   const seat = SEATS[it.id];
-  const riders = seat
+  return seat
     ? critters.filter((c) => c.place.spot === seat && !dragging(c)).map((c) => ({ c, dx: c.sprite.x - it.sprite.x, dy: c.sprite.y - it.sprite.y }))
     : [];
-  carry = { it, grab: null, from: { room: it.room, fx: it.fx }, riders, rotation: it.sprite.rotation, t: 0, settling: false };
-  setCarried(it);
-  // On top of the other furniture while carried (what stands on it stays on top of it).
+}
+
+/** On top of the other furniture (what stands on it stays on top of it). */
+function raise(it: Item) {
   furnBack.addChild(it.sprite);
   for (const e of it.extras) if (e.s.parent === furnBack) furnBack.addChild(e.s);
+}
+
+function lift(it: Item, s: Container) {
+  if (carry || state.picnic || (it.id === "ball" && ballBusy)) return;
+  longPressed.add(s);
+  hidePortal();
+  const riders = disturb(it);
+  carry = { it, grab: null, from: { room: it.room, fx: it.fx }, riders, rotation: it.sprite.rotation, t: 0, settling: false };
+  setCarried(it);
+  raise(it);
   moveTo(it.sprite.x, it.sprite.y - LIFT);
   tone({ freq: 330, slideTo: 660, duration: 0.12, type: "triangle", volume: 0.07 });
 }
 
+/** Move an item (and its riders) so its anchor is at (x, y). */
+function moveWith(it: Item, riders: Riders, x: number, y: number) {
+  moveItemTo(it, x, y);
+  for (const r of riders) if (!dragging(r.c)) r.c.sprite.position.set(x + r.dx, y + r.dy);
+  if (lamps.some((l) => l.item === it)) drawLighting();
+}
 /** Move the carried item (and its riders) so its anchor is at (x, y). */
 function moveTo(x: number, y: number) {
-  if (!carry) return;
-  moveItemTo(carry.it, x, y);
-  for (const r of carry.riders) if (!dragging(r.c)) r.c.sprite.position.set(x + r.dx, y + r.dy);
-  if (lamps.some((l) => l.item === carry!.it)) drawLighting();
+  if (carry) moveWith(carry.it, carry.riders, x, y);
+}
+
+/** Put an item down for good; its riders sit where they rode. */
+function settle(it: Item, riders: Riders, room: number, fx: number) {
+  setItem(it, room, fx);
+  for (const { c, dx } of riders) {
+    if (dragging(c) || c.place.spot !== SEATS[it.id]) continue;
+    c.place = { room, fx: fxAt(room, it.sprite.x + dx, c.place.spot), spot: c.place.spot };
+    const [cx, cy] = targetPos(c.place);
+    c.sprite.position.set(cx, cy);
+    c.sprite.zIndex = cy;
+  }
+}
+
+const fxIn = (room: number, x: number) => (x - roomDesign(room).x) / roomDesign(room).w;
+
+/**
+ * A big piece dropped onto another big piece swaps places with it, if each
+ * fits where the other stood (nudged a little is fine). Where each goes, or null.
+ */
+function swapFor(it: Item, from: { room: number; fx: number }, room: number, x: number, finger: number) {
+  if (!it.big) return null;
+  // Onto: let go over it, or with the carried piece's middle over it.
+  const over = (o: Item, at: number) => Math.abs(o.sprite.x - at) < halfW(o) * 0.8;
+  const hit = items
+    .filter((o) => o !== it && o.big && o.room === room && (over(o, finger) || over(o, x)))
+    .sort((a, b) => Math.abs(a.sprite.x - finger) - Math.abs(b.sprite.x - finger))[0];
+  if (!hit) return null;
+  const a = spotFor(it, room, hit.sprite.x, [hit]);
+  if (a === null) return null;
+  const mine = from.room === room ? [{ l: a - halfW(it), r: a + halfW(it) }] : [];
+  const b = spotFor(hit, from.room, rx(from.room, from.fx), [it], mine);
+  if (b === null) return null;
+  return { a: { room, fx: fxIn(room, a) }, other: hit, b: { room: from.room, fx: fxIn(from.room, b) } };
 }
 
 function letGo() {
@@ -95,29 +143,46 @@ function letGo() {
   const x0 = s.x;
   const y0 = s.y;
   const room = roomUnder(middle(it, x0, y0 + LIFT));
-  const x = room === null ? null : spotFor(it, room, x0);
-  const ok = room !== null && x !== null;
-  const to = ok ? { room, fx: (x - roomDesign(room).x) / roomDesign(room).w } : k.from;
-  const tx = roomDesign(to.room).x + roomDesign(to.room).w * to.fx;
-  const ty = mountY(it.mount, to.room);
+  const swap = room === null ? null : swapFor(it, k.from, room, x0, x0 - (k.grab?.x ?? 0));
+  const x = swap || room === null ? null : spotFor(it, room, x0);
+  const to = swap ? swap.a : room !== null && x !== null ? { room, fx: fxIn(room, x) } : null;
+  const ok = to !== null;
+  const dest = to ?? k.from;
+  const tx = rx(dest.room, dest.fx);
+  const ty = mountY(it.mount, dest.room);
   if (!ok) tone({ freq: 440, slideTo: 220, duration: 0.18, type: "triangle", volume: 0.06 });
-  void tween(ok ? 160 : 320, (t) => moveTo(x0 + (tx - x0) * t, y0 + (ty - y0) * t - (ok ? 0 : Math.sin(t * Math.PI) * 30)), ok ? ease.inQuad : ease.outQuad, s).then(() => {
-    setItem(it, to.room, to.fx);
-    for (const { c, dx } of k.riders) {
-      if (dragging(c) || c.place.spot !== SEATS[it.id]) continue;
-      c.place = { room: to.room, fx: fxAt(to.room, tx + dx, c.place.spot), spot: c.place.spot };
-      const [cx, cy] = targetPos(c.place);
-      c.sprite.position.set(cx, cy);
-      c.sprite.zIndex = cy;
-    }
+  const moves = [
+    tween(swap ? 260 : ok ? 160 : 320, (t) => moveTo(x0 + (tx - x0) * t, y0 + (ty - y0) * t - (ok ? 0 : Math.sin(t * Math.PI) * 30)), ok ? ease.inQuad : ease.outQuad, s),
+  ];
+  let other: { it: Item; riders: Riders } | null = null;
+  if (swap) {
+    // The other piece hops over to where this one stood, just behind it.
+    const o = swap.other;
+    const riders = disturb(o);
+    other = { it: o, riders };
+    raise(o);
+    raise(it);
+    const ox = o.sprite.x;
+    const oy = o.sprite.y;
+    const bx = rx(swap.b.room, swap.b.fx);
+    const by = mountY(o.mount, swap.b.room);
+    moves.push(tween(420, (t) => moveWith(o, riders, ox + (bx - ox) * t, oy + (by - oy) * t - Math.sin(t * Math.PI) * 36), ease.outQuad, o.sprite));
+    tone({ freq: 520, slideTo: 780, duration: 0.14, type: "triangle", volume: 0.06 });
+  }
+  void Promise.all(moves).then(() => {
+    settle(it, k.riders, dest.room, dest.fx);
+    if (swap && other) settle(other.it, other.riders, swap.b.room, swap.b.fx);
     carry = null;
     setCarried(null);
+    layerSmall();
     if (ok) {
       saveLayout();
       savePlaces();
-      boing(s);
+      for (const m of other ? [it, other.it] : [it]) {
+        boing(m.sprite);
+        if (m.mount === "floor") sparkleBurst(fx, m.sprite.x, m.sprite.y - 4, { count: 5, dist: 30, colors: [palette.paper, palette.lemon], scale: 1.8 });
+      }
       tone({ freq: 180, slideTo: 120, duration: 0.08, type: "sine", volume: 0.12 });
-      if (it.mount === "floor") sparkleBurst(fx, tx, ty - 4, { count: 5, dist: 30, colors: [palette.paper, palette.lemon], scale: 1.8 });
     }
     drawLighting();
   });

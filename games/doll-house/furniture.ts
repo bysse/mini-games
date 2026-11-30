@@ -28,7 +28,10 @@ export interface Item {
   home: { room: number; fx: number };
   /** Things standing on it that move along (the cake and the vase on the table). */
   extras: { s: Container; dx: number; dy: number }[];
+  /** Big floor furniture; small floor pieces (lamps, the plant...) may stand in front of it. */
+  big: boolean;
 }
+const BIG = new Set(["bed", "sofa", "table", "vanity", "toyBox"]);
 export const items: Item[] = [];
 
 /** Saved positions; another version (or none) means the default layout. */
@@ -72,7 +75,7 @@ export function moveItemTo(it: Item, x: number, y: number) {
 export function movable(id: string, sprite: Sprite, room: number, mount: Mount = "floor"): Item {
   const r = roomDesign(room);
   const fx = (sprite.x - r.x) / r.w;
-  const it: Item = { id, sprite, mount, room, fx, home: { room, fx }, extras: [] };
+  const it: Item = { id, sprite, mount, room, fx, home: { room, fx }, extras: [], big: mount === "floor" && BIG.has(id) };
   const at = savedAt[id];
   if (validAt(at)) setItem(it, at.room, at.fx);
   items.push(it);
@@ -105,13 +108,26 @@ const onTopOf = (cx: number, hw: number, o: { l: number; r: number }) => {
   return cx + hw * 0.88 > o.l + inset && cx - hw * 0.88 < o.r - inset;
 };
 
+/** Whether two items get in each other's way: same height, and on the floor the same size (small pieces stand in front of big ones). */
+const clash = (a: Item, b: Item) => (a.mount === "floor") === (b.mount === "floor") && (a.mount !== "floor" || a.big === b.big);
+
+/** Small floor pieces are drawn in front of the big ones. */
+export function layerSmall() {
+  for (const it of items) {
+    if (it.mount !== "floor" || it.big) continue;
+    furnBack.addChild(it.sprite);
+    for (const e of it.extras) if (e.s.parent === furnBack) furnBack.addChild(e.s);
+  }
+}
+
 /**
  * Where in a room an item can go near x: inside the walls and not on top of
- * other furniture at its height (a little overlap is fine). Its home spot
+ * other furniture it clashes with (a little overlap is fine), leaving out
+ * `ignore` and counting `also` (spans in that room) too. Its home spot
  * counts as inside the walls even if it stands closer to one (the plant does).
  * Null if there's no space close by.
  */
-export function spotFor(it: Item, room: number, x: number): number | null {
+export function spotFor(it: Item, room: number, x: number, ignore: Item[] = [], also: { l: number; r: number }[] = []): number | null {
   const r = roomDesign(room);
   const hw = halfW(it);
   let lo = r.x + hw + 2;
@@ -124,8 +140,9 @@ export function spotFor(it: Item, room: number, x: number): number | null {
   }
   const low = it.mount === "floor";
   const others = items
-    .filter((o) => o !== it && o.room === room && (o.mount === "floor") === low)
+    .filter((o) => o !== it && !ignore.includes(o) && o.room === room && clash(o, it))
     .map((o) => ({ l: o.sprite.x - halfW(o), r: o.sprite.x + halfW(o) }));
+  others.push(...also);
   if (low) others.push(...obstacles.filter((o) => o.room === room));
   const fits = (cx: number) => !others.some((o) => onTopOf(cx, hw, o));
   for (let d = 0; d <= hw; d += 4) {
@@ -260,6 +277,8 @@ export const patch = place(tex(drawPatch()), HOUSE_X + 200 * A + 34, GROUND_Y + 
 // the tub back (behind critters) takes taps for the whole tub instead.
 tubFront.eventMode = "none";
 tubBack.hitArea = new Rectangle(-HOUSE_TUB_W / 2, -7, HOUSE_TUB_W, 31);
+
+layerSmall();
 
 // What stays put on the floor.
 addObstacle(nestEgg, 1);
