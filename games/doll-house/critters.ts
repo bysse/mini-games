@@ -15,7 +15,7 @@ import { toast } from "@shared/ui";
 import { C, F, HOUSE_TUB_W, HOUSE_X, roomDesign, SLIDE_END, SLIDE_TOP } from "./art";
 import { GAME_ID, GROUND_Y, HOUSE_R, ROOM_COUNT, SNOWMAN_X, boing, critterLayer, critters, dragging, floatSprite, fx, game, inBox, noteTex, roomAt, rx, state, tappable, text, toRoot, toWorld, ui, winter, zTex } from "./scene";
 import type { XY } from "./scene";
-import { FLOOR, S, TUB_SCALE, TUB_X, ball, bed, bedStand, cake, gate, itemOf, patch, radio, roomOf, saveLayout, slide, sofa, sofaStand, stove, table, toyBox, tubBack, tubFront, tubTop, vanity } from "./furniture";
+import { FLOOR, S, TUB_SCALE, TUB_X, ball, bed, bedStand, cake, carried, gate, itemOf, patch, radio, roomOf, saveLayout, slide, sofa, sofaStand, stove, table, toyBox, tubBack, tubFront, tubTop, vanity } from "./furniture";
 import { cafePortal, gardenPortal, gatePortal, hidePortal, mirrorPortal, spaPortal, toyPortal } from "./portals";
 import { zoomTarget } from "./zoom";
 import { grantWish, makeWish, showWishPlace, wish } from "./wishes";
@@ -250,9 +250,10 @@ export function addCritterToHouse(owned: OwnedCritter) {
   const saved = places[owned.id];
   // Yard places stay as saved: where they show depends on the view (see lawnSpot).
   let p: Place = !validPlace(saved) ? freeSpot() : saved.room === YARD ? saved : { ...saved, fx: clampFx(saved.room, saved.fx, saved.spot) };
-  // A bed or sofa place belongs in the room that piece of furniture is in now.
+  // A bed or sofa place belongs on that piece of furniture, wherever it is now
+  // (it may have moved, or the saved layout may be gone).
   const seat = p.spot === "bed" ? bed : p.spot === "sofa" ? sofa : null;
-  if (seat && p.room !== roomOf(seat)) p = { room: roomOf(seat), fx: fxAt(roomOf(seat), seat.x, p.spot), spot: p.spot };
+  if (seat && (p.room !== roomOf(seat) || Math.abs(rx(p.room, p.fx) - seat.x) > seat.width / 2)) p = { room: roomOf(seat), fx: fxAt(roomOf(seat), seat.x, p.spot), spot: p.spot };
   const sprite = new CritterSprite(owned.look, C);
   const c: Critter = { owned, sprite, place: p, sleeping: p.spot === "bed" };
   const [x, y] = targetPos(p);
@@ -624,9 +625,13 @@ export function tickFriends(dt: number) {
 // ground floor (or back in), or over to say hi to someone. Rare, so kids still
 // find critters where they left them.
 
+/** In the bed or on the sofa while a kid carries it around. */
+export const riding = (c: Critter) =>
+  !!carried && ((carried.sprite === bed && c.place.spot === "bed") || (carried.sprite === sofa && c.place.spot === "sofa"));
+
 /** Not being handled, asleep, wishing or already busy. */
 export const isFree = (c: Critter) =>
-  !dragging(c) && !c.sleeping && !c.walk && !c.playing && !c.idle && wish?.c !== c && (c.place.spot === "floor" || c.place.spot === "yard");
+  !dragging(c) && !riding(c) && !c.sleeping && !c.walk && !c.playing && !c.idle && wish?.c !== c && (c.place.spot === "floor" || c.place.spot === "yard");
 
 export function strollTarget(c: Critter): { to: Place; buddy: Critter | null } {
   const p = c.place;
@@ -695,7 +700,8 @@ export let wanderTimer = rand(8, 14);
 export function tickWander(dt: number) {
   for (const c of critters) {
     const w = c.walk;
-    if (!w) continue;
+    // Riders go where the carried furniture takes them.
+    if (!w || riding(c)) continue;
     w.t = Math.min(1, w.t + dt / w.dur);
     const s = c.sprite;
     // Little hops along the way.
@@ -736,7 +742,7 @@ export interface Idle {
 }
 
 /** Awake and not busy, wherever it sits. */
-const idleReady = (c: Critter) => !dragging(c) && !c.sleeping && !c.walk && !c.playing && !c.idle && wish?.c !== c;
+const idleReady = (c: Critter) => !dragging(c) && !riding(c) && !c.sleeping && !c.walk && !c.playing && !c.idle && wish?.c !== c;
 
 /** Feet of the ball at rest (its taps roll it sideways but always land it here). */
 const ballY = () => FLOOR(roomOf(ball));
@@ -754,6 +760,8 @@ function sofaSeat(c: Critter): number | null {
 /** Where a critter goes to do it, or null if it can't from where it is. */
 function idleSpot(c: Critter, kind: IdleKind): Place | null {
   const p = c.place;
+  // Not while the furniture for it is being carried around.
+  if (carried?.sprite === { ball, nap: sofa, mirror: vanity }[kind]) return null;
   if (kind === "nap") {
     if (p.spot === "sofa") return p;
     const room = roomOf(sofa);

@@ -94,6 +94,66 @@ export function addObstacle(s: Container, room: number) {
   obstacles.push({ room, l, r: l + b.width * s.scale.x });
 }
 
+/** The piece of furniture being carried around right now, if any (see arrange.ts). */
+export let carried: Item | null = null;
+export const setCarried = (it: Item | null) => (carried = it);
+
+export const halfW = (it: Item) => (it.sprite.texture.width * F) / 2;
+/** Whether something hw wide on each side of cx stands on o (a little overlap is fine). */
+const onTopOf = (cx: number, hw: number, o: { l: number; r: number }) => {
+  const inset = (o.r - o.l) * 0.12;
+  return cx + hw * 0.88 > o.l + inset && cx - hw * 0.88 < o.r - inset;
+};
+
+/**
+ * Where in a room an item can go near x: inside the walls and not on top of
+ * other furniture at its height (a little overlap is fine). Null if there's no
+ * space close by.
+ */
+export function spotFor(it: Item, room: number, x: number): number | null {
+  const r = roomDesign(room);
+  const hw = halfW(it);
+  const lo = r.x + hw + 2;
+  const hi = r.x + r.w - hw - 2;
+  if (lo > hi) return null;
+  const low = it.mount === "floor";
+  const others = items
+    .filter((o) => o !== it && o.room === room && (o.mount === "floor") === low)
+    .map((o) => ({ l: o.sprite.x - halfW(o), r: o.sprite.x + halfW(o) }));
+  if (low) others.push(...obstacles.filter((o) => o.room === room));
+  const fits = (cx: number) => !others.some((o) => onTopOf(cx, hw, o));
+  for (let d = 0; d <= hw; d += 4) {
+    for (const cx of [x - d, x + d]) {
+      const c = Math.max(lo, Math.min(hi, cx));
+      if (fits(c)) return c;
+    }
+  }
+  return null;
+}
+
+/**
+ * A fixed thing that only shows some of the time (the December tree): it
+ * becomes an obstacle, and floor furniture standing on it shuffles aside: to
+ * the nearest free spot, else anywhere else in that room, else back where it
+ * first stood, else wherever there's space.
+ */
+export function addLateObstacle(s: Container, room: number) {
+  addObstacle(s, room);
+  const o = obstacles[obstacles.length - 1];
+  for (const it of items) {
+    if (it.room !== room || it.mount !== "floor" || !onTopOf(it.sprite.x, halfW(it), o)) continue;
+    const rooms = [...new Set([room, it.home.room, ...Array.from({ length: ROOM_COUNT }, (_, i) => i)])];
+    for (const r of rooms) {
+      const d = roomDesign(r);
+      const fxs = [r === room ? it.fx : r === it.home.room ? it.home.fx : 0.5, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9];
+      const at = fxs.map((f) => spotFor(it, r, rx(r, f))).find((cx) => cx !== null);
+      if (at == null) continue;
+      setItem(it, r, (at - d.x) / d.w);
+      break;
+    }
+  }
+}
+
 export interface Lamp {
   item: Item;
   on: boolean;

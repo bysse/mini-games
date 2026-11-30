@@ -7,7 +7,7 @@ import { ease, tween } from "@shared/tween";
 import { F, roomDesign } from "./art";
 import { ROOM_COUNT, boing, critters, dragging, furnBack, fx, game, longPressed, state, toWorld } from "./scene";
 import type { XY } from "./scene";
-import { drawLighting, items, lamps, moveItemTo, mountY, obstacles, saveLayout, setItem, type Item } from "./furniture";
+import { drawLighting, items, lamps, moveItemTo, mountY, saveLayout, setCarried, setItem, spotFor, type Item } from "./furniture";
 import { ballBusy, endIdle, fxAt, savePlaces, stopStroll, targetPos, type Critter, type IdleKind, type Spot } from "./critters";
 import { hidePortal } from "./portals";
 
@@ -41,7 +41,6 @@ interface Carry {
 }
 let carry: Carry | null = null;
 
-const halfW = (it: Item) => (it.sprite.texture.width * F) / 2;
 /** The middle of an item's art if its anchor were at (x, y). */
 function middle(it: Item, x: number, y: number): XY {
   const s = it.sprite;
@@ -51,36 +50,6 @@ function roomUnder(p: XY): number | null {
   for (let i = 0; i < ROOM_COUNT; i++) {
     const r = roomDesign(i);
     if (p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) return i;
-  }
-  return null;
-}
-
-/**
- * Where in a room an item can go near x: inside the walls and not on top of
- * other furniture at its height (a little overlap is fine). Null if there's no
- * space close by.
- */
-export function spotFor(it: Item, room: number, x: number): number | null {
-  const r = roomDesign(room);
-  const hw = halfW(it);
-  const lo = r.x + hw + 2;
-  const hi = r.x + r.w - hw - 2;
-  if (lo > hi) return null;
-  const low = it.mount === "floor";
-  const others = items
-    .filter((o) => o !== it && o.room === room && (o.mount === "floor") === low)
-    .map((o) => ({ l: o.sprite.x - halfW(o), r: o.sprite.x + halfW(o) }));
-  if (low) others.push(...obstacles.filter((o) => o.room === room));
-  const fits = (cx: number) =>
-    others.every((o) => {
-      const inset = (o.r - o.l) * 0.12;
-      return cx + hw * 0.88 <= o.l + inset || cx - hw * 0.88 >= o.r - inset;
-    });
-  for (let d = 0; d <= hw; d += 4) {
-    for (const cx of [x - d, x + d]) {
-      const c = Math.max(lo, Math.min(hi, cx));
-      if (fits(c)) return c;
-    }
   }
   return null;
 }
@@ -100,6 +69,7 @@ function lift(it: Item, s: Container) {
     ? critters.filter((c) => c.place.spot === seat && !dragging(c)).map((c) => ({ c, dx: c.sprite.x - it.sprite.x, dy: c.sprite.y - it.sprite.y }))
     : [];
   carry = { it, grab: null, from: { room: it.room, fx: it.fx }, riders, rotation: it.sprite.rotation, t: 0, settling: false };
+  setCarried(it);
   // On top of the other furniture while carried (what stands on it stays on top of it).
   furnBack.addChild(it.sprite);
   for (const e of it.extras) if (e.s.parent === furnBack) furnBack.addChild(e.s);
@@ -141,6 +111,7 @@ function letGo() {
       c.sprite.zIndex = cy;
     }
     carry = null;
+    setCarried(null);
     if (ok) {
       saveLayout();
       savePlaces();
