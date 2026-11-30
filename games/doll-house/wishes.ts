@@ -43,7 +43,7 @@ export let wishTimer = 10; // seconds into a visit before the first wish: soon, 
 
 export function makeWish(forced?: { c?: Critter; kind?: WishKind }): boolean {
   endWish(false);
-  const awake = critters.filter((c) => !c.sleeping && !dragging(c) && !c.walk);
+  const awake = critters.filter((c) => !c.sleeping && !dragging(c) && !c.walk && !c.idle);
   const c = forced?.c ?? awake[Math.floor(Math.random() * awake.length)];
   if (!c) return false;
   const kinds = (Object.keys(wishTargets) as WishKind[]).filter((k) => k !== "vacation" && !(k === "bath" && c.place.spot === "tub"));

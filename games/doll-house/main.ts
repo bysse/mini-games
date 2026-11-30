@@ -29,7 +29,7 @@ import { nestPortal, tickPortal } from "./portals";
 import { updateZoomUi, zoomTo } from "./zoom";
 import { makeWish, thoughtTex, tickWish, wish } from "./wishes";
 import type { WishKind } from "./wishes";
-import { addCritterToHouse, places, savePlaces, startStroll, tickCritters, tickRadio, tickDance, tickFriends, tickWander, validPlace } from "./critters";
+import { addCritterToHouse, places, savePlaces, startIdle, startStroll, type IdleKind, tickCritters, tickRadio, tickDance, tickFriends, tickWander, validPlace } from "./critters";
 import { partyFoods, picnic, startParty, tickPicnic, vaseFlowers } from "./picnic";
 import { mailUp, mailbox, postcardLayer, tickMail } from "./mail";
 import { drawGround, tickSeason } from "./seasons";
@@ -111,6 +111,13 @@ if (import.meta.env.DEV) {
       const c = critters.find((k) => k.owned.id === id)!;
       startStroll(c);
       return c.walk ? { to: c.walk.to, buddy: c.walk.buddy?.owned.id ?? null } : null;
+    },
+    /** Send a critter to bounce the ball, nap on the sofa or look in the mirror (false if it can't from where it is). */
+    idle: (id: string, kind: IdleKind) => startIdle(critters.find((k) => k.owned.id === id)!, kind),
+    /** What a critter is busy with: walking over to an activity counts too. */
+    idleOf: (id: string) => {
+      const c = critters.find((k) => k.owned.id === id)!;
+      return c.idle?.kind ?? (c.walk?.idle ? `to-${c.walk.idle}` : null);
     },
     get music() {
       return musicMood();

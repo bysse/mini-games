@@ -15,7 +15,7 @@ import { toast } from "@shared/ui";
 import { C, F, HOUSE_TUB_W, HOUSE_X, roomDesign, SLIDE_END, SLIDE_TOP } from "./art";
 import { GAME_ID, GROUND_Y, HOUSE_R, ROOM_COUNT, SNOWMAN_X, boing, critterLayer, critters, dragging, floatSprite, fx, game, inBox, noteTex, roomAt, rx, state, tappable, text, toRoot, toWorld, ui, winter, zTex } from "./scene";
 import type { XY } from "./scene";
-import { BED_STAND, S, SOFA_STAND, TUB_SCALE, TUB_X, ball, bed, cake, gate, patch, radio, slide, sofa, stove, table, toyBox, tubBack, tubFront, tubTop, vanity } from "./furniture";
+import { BED_STAND, FLOOR, S, SOFA_STAND, TUB_SCALE, TUB_X, ball, bed, cake, gate, patch, radio, slide, sofa, stove, table, toyBox, tubBack, tubFront, tubTop, vanity } from "./furniture";
 import { cafePortal, gardenPortal, gatePortal, hidePortal, mirrorPortal, spaPortal, toyPortal } from "./portals";
 import { zoomTarget } from "./zoom";
 import { grantWish, makeWish, showWishPlace, wish } from "./wishes";
@@ -41,6 +41,8 @@ export interface Critter {
   walk?: Walk | null;
   /** Playing a game in the yard (see yard.ts). */
   playing?: boolean;
+  /** Busy with something at the furniture (see idle activities). Never saved. */
+  idle?: Idle | null;
 }
 export interface Walk {
   to: Place;
@@ -50,6 +52,8 @@ export interface Walk {
   dur: number;
   /** Someone to say hi to on arrival. */
   buddy: Critter | null;
+  /** Something to do at the furniture on arrival. */
+  idle?: IdleKind;
 }
 
 export const PLACES_KEY = `${GAME_ID}:places2`;
@@ -270,6 +274,7 @@ export function makeDraggable(c: Critter) {
         return false;
       }
       stopStroll(c);
+      endIdle(c);
       const p = toWorld(rootP);
       offset = { x: s.x - p.x, y: s.y - p.y };
       moved = 0;
@@ -306,6 +311,7 @@ export function drop(c: Critter, p: XY) {
   let next: Place;
   let after: (() => void) | null = null;
   let viaSlide = false;
+  endIdle(c);
   c.sleeping = false;
   const near = (s: Sprite, k: number) => Math.max(s.x - s.width * k, Math.min(s.x + s.width * k, p.x));
   if (inBox(p, bed)) {
@@ -389,6 +395,8 @@ export function tapCritter(c: Critter) {
     drop(c, c.place.spot === "bed" ? { x: bed.x + bed.width / 2 + 30, y: S[0] } : { x: c.sprite.x, y: S[0] });
     return;
   }
+  // A dozing or busy critter stops what it's doing and says hi.
+  endIdle(c);
   c.sprite.react("happy", 700);
   void c.sprite.hop(22);
   floatHearts(fx, c.sprite.x, c.sprite.y - 40, { count: 2, spread: 16, scale: 1.6 });
@@ -404,9 +412,12 @@ export function tapCritter(c: Critter) {
 
 // --- Furniture that critters react to
 
+/** Asleep in bed, or napping on the sofa. */
+export const dozing = (c: Critter) => c.sleeping || c.idle?.kind === "nap";
+
 /** Critters in a room (awake) react together. */
 export function roomReact(room: number, react: (c: Critter) => void) {
-  for (const c of critters) if (c.place.room === room && !c.sleeping) react(c);
+  for (const c of critters) if (c.place.room === room && !dozing(c)) react(c);
 }
 export const munch = (c: Critter) => {
   c.sprite.react("munch", 900);
@@ -421,6 +432,8 @@ tappable(cake, () => {
 });
 export let ballBusy = false;
 tappable(ball, () => {
+  // A critter bouncing the ball lets go of it (back on the floor) so it can roll.
+  for (const c of critters) if (c.idle?.kind === "ball") endIdle(c);
   if (ballBusy) return;
   ballBusy = true;
   const y0 = ball.y;
@@ -491,6 +504,7 @@ export function tickDance(dt: number) {
   beat = 0.5;
   for (const c of critters) {
     if (c.sleeping) continue;
+    endIdle(c); // nappers wake up to dance
     c.sprite.react("happy", 450);
     void c.sprite.hop(20);
   }
@@ -506,9 +520,9 @@ export function celebrateBirthdays() {
       const s = c.sprite;
       sparkleBurst(fx, s.x, s.y - 10 * C, { count: 8, dist: 60, colors: partyColors, scale: 2.2 });
       floatHearts(fx, s.x, s.y - 24 * C, { count: 3, spread: 18, scale: 1.6 });
-      if (c.sleeping || dragging(c)) return;
+      if (dozing(c) || dragging(c)) return;
       setTimeout(() => {
-        if (s.destroyed || c.sleeping) return;
+        if (s.destroyed || dozing(c)) return;
         s.react("happy", 900);
         void s.hop(24);
         chirp(c.owned.look, c.owned.name, { happy: true });
@@ -526,6 +540,8 @@ export function tickCritters(dt: number) {
   }
   const now = Date.now();
   for (const c of critters) {
+    // A picnic calls everyone out, whatever they were doing.
+    if (state.picnic && c.idle) endIdle(c);
     c.sprite.update(dt);
     if (c.owned.pampered && now - c.owned.pampered < 24 * 3600 * 1000 && Math.random() < dt * 0.8) {
       sparkleBurst(fx, c.sprite.x + rand(-30, 30), c.sprite.y + rand(-30, 24), { count: 1, dist: 10, scale: 2 });
@@ -534,7 +550,7 @@ export function tickCritters(dt: number) {
   zTimer -= dt;
   if (zTimer <= 0) {
     zTimer = 1.1;
-    for (const c of critters) if (c.sleeping) floatSprite(zTex, c.sprite.x + 24, c.sprite.y - 30, F);
+    for (const c of critters) if (dozing(c)) floatSprite(zTex, c.sprite.x + 24, c.sprite.y - 30, F);
   }
 }
 
@@ -564,7 +580,7 @@ export function snuggle(a: Critter, b: Critter) {
     const lean = c.sprite.x < (c === a ? b : a).sprite.x ? 0.14 : -0.14;
     const s = c.sprite;
     void tween(700, (t) => (s.rotation = Math.sin(t * Math.PI) * lean), ease.linear, s).then(() => (s.rotation = 0));
-    if (!c.sleeping) c.sprite.react("happy", 900);
+    if (!dozing(c)) c.sprite.react("happy", 900);
   }
   const mx = (a.sprite.x + b.sprite.x) / 2;
   const my = Math.min(a.sprite.y, b.sprite.y) - 30;
@@ -589,7 +605,7 @@ export function tickFriends(dt: number) {
 
 /** Not being handled, asleep, wishing or already busy. */
 export const isFree = (c: Critter) =>
-  !dragging(c) && !c.sleeping && !c.walk && !c.playing && wish?.c !== c && (c.place.spot === "floor" || c.place.spot === "yard");
+  !dragging(c) && !c.sleeping && !c.walk && !c.playing && !c.idle && wish?.c !== c && (c.place.spot === "floor" || c.place.spot === "yard");
 
 export function strollTarget(c: Critter): { to: Place; buddy: Critter | null } {
   const p = c.place;
@@ -671,14 +687,172 @@ export function tickWander(dt: number) {
     savePlaces();
     s.zIndex = w.dest.y;
     const buddy = w.buddy;
-    if (buddy && !buddy.walk && !dragging(buddy) && Math.hypot(buddy.sprite.x - s.x, buddy.sprite.y - s.y) < C * 60) snuggle(c, buddy);
+    if (w.idle) beginIdle(c, w.idle);
+    else if (buddy && !buddy.walk && !dragging(buddy) && Math.hypot(buddy.sprite.x - s.x, buddy.sprite.y - s.y) < C * 60) snuggle(c, buddy);
     else s.calm();
   }
+  tickIdle(dt);
   wanderTimer -= dt;
   if (wanderTimer > 0) return;
   wanderTimer = rand(12, 25);
   const free = critters.filter(isFree);
   if (free.length) startStroll(free[Math.floor(Math.random() * free.length)]);
+}
+
+// --- Idle activities: now and then an awake critter with nothing to do plays
+// at the furniture in its room: bounces the playroom ball, naps on the sofa or
+// admires itself in the bedroom mirror. Only places it's left in are saved (a
+// floor spot or the sofa, where it's restored awake), never the activity.
+// At night only naps.
+
+export type IdleKind = "ball" | "nap" | "mirror";
+export interface Idle {
+  kind: IdleKind;
+  t: number;
+  dur: number;
+  /** Beats done so far (bounces, sparkles). */
+  step: number;
+}
+
+/** Awake and not busy, wherever it sits. */
+const idleReady = (c: Critter) => !dragging(c) && !c.sleeping && !c.walk && !c.playing && !c.idle && wish?.c !== c;
+
+/** Feet of the ball at rest (its taps roll it sideways but always land it here). */
+const BALL_Y = FLOOR(4);
+/** Where the mirror's glass is, in the world (the vanity is anchored at its bottom centre). */
+const mirrorGlass = (): XY => ({ x: vanity.x, y: vanity.y - 32 * F });
+
+/** A free seat on the sofa, if any (it fits two). */
+function sofaSeat(c: Critter): number | null {
+  const seats = [sofa.x - sofa.width * 0.22, sofa.x + sofa.width * 0.22];
+  const free = seats.filter((x) => critters.every((o) => o === c || o.place.spot !== "sofa" || Math.abs(o.sprite.x - x) > C * 20));
+  if (!free.length) return null;
+  return free.reduce((a, x) => (Math.abs(x - c.sprite.x) < Math.abs(a - c.sprite.x) ? x : a));
+}
+
+/** Where a critter goes to do it, or null if it can't from where it is. */
+function idleSpot(c: Critter, kind: IdleKind): Place | null {
+  const p = c.place;
+  if (kind === "nap") {
+    if (p.spot === "sofa") return p;
+    if (p.room !== 2 || p.spot !== "floor") return null;
+    const x = sofaSeat(c);
+    return x === null ? null : { room: 2, fx: fxAt(2, x, "sofa"), spot: "sofa" };
+  }
+  if (p.spot !== "floor" || state.isNight) return null;
+  if (kind === "ball") {
+    if (p.room !== 4 || ballBusy || critters.some((o) => o.idle?.kind === "ball" || o.walk?.idle === "ball")) return null;
+    const side = c.sprite.x < ball.x ? -1 : 1;
+    return { room: 4, fx: fxAt(4, ball.x + side * C * 30), spot: "floor" };
+  }
+  if (p.room !== 0 || critters.some((o) => o.idle?.kind === "mirror" || o.walk?.idle === "mirror")) return null;
+  return { room: 0, fx: fxAt(0, vanity.x - vanity.width * 0.9), spot: "floor" };
+}
+
+/** Send a critter off to do something at the furniture: a short hop over, then the activity. */
+export function startIdle(c: Critter, kind: IdleKind): boolean {
+  if (!idleReady(c) || state.picnic) return false;
+  const to = idleSpot(c, kind);
+  if (!to) return false;
+  const [x, y] = targetPos(to);
+  const from = { x: c.sprite.x, y: c.sprite.y };
+  const dist = Math.hypot(x - from.x, y - from.y);
+  if (dist < 6) {
+    c.place = to;
+    beginIdle(c, kind);
+  } else c.walk = { to, from, dest: { x, y }, t: 0, dur: Math.max(0.4, dist / 70), buddy: null, idle: kind };
+  return true;
+}
+
+/** Arrived: start the activity (unless things changed on the way). */
+export function beginIdle(c: Critter, kind: IdleKind) {
+  const s = c.sprite;
+  if (!idleReady(c) || state.picnic || (kind !== "nap" && state.isNight) || (kind === "ball" && ballBusy)) {
+    s.calm();
+    return;
+  }
+  c.idle = { kind, t: 0, step: 0, dur: kind === "ball" ? 3 : kind === "mirror" ? 3.2 : state.isNight ? rand(20, 35) : rand(8, 14) };
+  if (kind === "nap") {
+    s.react("blink", 0);
+    tone({ freq: 392, slideTo: 262, duration: 0.5, type: "sine", volume: 0.04 }); // a sleepy sigh
+  } else if (kind === "mirror") {
+    s.lookToward(1, c.idle.dur);
+    s.react("happy", c.idle.dur * 1000);
+  } else {
+    s.lookToward(Math.sign(ball.x - s.x), c.idle.dur);
+    s.react("happy", c.idle.dur * 1000);
+  }
+}
+
+/** Stop it (done, picked up, tapped, called away): the ball drops back, a napper opens its eyes. */
+export function endIdle(c: Critter) {
+  const it = c.idle;
+  if (!it) return;
+  c.idle = null;
+  if (it.kind === "ball") ball.y = BALL_Y;
+  if (!c.sleeping) c.sprite.calm();
+}
+
+const BOUNCE = 0.75; // seconds per bounce
+
+function tickIdleOne(c: Critter, dt: number) {
+  const it = c.idle!;
+  const s = c.sprite;
+  it.t += dt;
+  if (it.kind === "ball") {
+    // The critter hops and the ball bounces up beside it, again and again.
+    const n = Math.floor(it.t / BOUNCE);
+    if (n >= it.step && it.t < it.dur) {
+      it.step = n + 1;
+      void s.hop(16);
+      tone({ freq: 330 + n * 50, duration: 0.06, type: "triangle", volume: 0.05 });
+    }
+    const k = (it.t % BOUNCE) / BOUNCE;
+    ball.y = BALL_Y - Math.sin(k * Math.PI) * 26 * F;
+    ball.rotation += dt * 4 * Math.sign(ball.x - s.x || 1);
+  } else if (it.kind === "mirror") {
+    // Peeks into the mirror: a twinkle on the glass, a happy wiggle and hearts.
+    const g = mirrorGlass();
+    if (it.step === 0 && it.t > 0.5) {
+      it.step = 1;
+      sparkleBurst(fx, g.x, g.y, { count: 4, dist: 26, colors: [0xffffff, palette.lemon], scale: 1.6 });
+      tone({ freq: 1175, duration: 0.07, type: "sine", volume: 0.05 });
+    } else if (it.step === 1 && it.t > 1.4) {
+      it.step = 2;
+      void s.hop(12);
+      floatHearts(fx, s.x + 10, s.y - 30, { count: 2, spread: 14, scale: 1.5 });
+      [784, 988].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.08, type: "sine", volume: 0.05 }), i * 110));
+    } else if (it.step === 2 && it.t > 2.4) {
+      it.step = 3;
+      sparkleBurst(fx, g.x, g.y, { count: 4, dist: 26, colors: [palette.pink, 0xffffff], scale: 1.6 });
+    }
+  }
+  if (it.t < it.dur) return;
+  endIdle(c);
+  if (it.kind === "nap") {
+    // Wakes with a stretch and a little hop.
+    void tween(700, (t) => s.scale.set(1 - Math.sin(t * Math.PI) * 0.04, 1 + Math.sin(t * Math.PI) * 0.08), ease.linear, s).then(() => {
+      s.scale.set(1);
+      if (!c.idle && !c.sleeping && !dragging(c)) void s.hop(14);
+    });
+    s.react("happy", 800);
+  } else if (it.kind === "ball") floatHearts(fx, s.x, s.y - 30, { count: 1, scale: 1.5 });
+}
+
+export let idleTimer = rand(15, 25);
+/** Runs the activities going on, and now and then starts one. */
+export function tickIdle(dt: number) {
+  for (const c of critters) {
+    if (!c.idle) continue;
+    // Ball and mirror stop when night falls; nappers sleep on.
+    if (c.idle.kind !== "nap" && state.isNight) endIdle(c);
+    else tickIdleOne(c, dt);
+  }
+  if ((idleTimer -= dt) > 0) return;
+  idleTimer = rand(18, 32);
+  const options: [Critter, IdleKind][] = [];
+  for (const c of critters.filter(idleReady)) for (const k of ["ball", "nap", "mirror"] as const) if (idleSpot(c, k)) options.push([c, k]);
+  if (options.length) startIdle(...options[Math.floor(Math.random() * options.length)]);
 }
 
 // --- Watching: touch the screen and nearby critters lean to look at your finger.
@@ -688,7 +862,7 @@ const WATCH_Y = 200; // ...and above or below (about one floor)
 
 export function watchTouch(p: XY) {
   for (const c of critters) {
-    if (c.sleeping || dragging(c)) continue;
+    if (dozing(c) || dragging(c)) continue;
     const dx = p.x - c.sprite.x;
     const dy = p.y - c.sprite.y;
     // The touched critter itself gets the tap; far-away ones don't notice.
