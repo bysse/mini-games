@@ -1,5 +1,5 @@
 import { Container, Texture } from "pixi.js";
-import type { CritterLook } from "@shared/critter";
+import { hasWings, type CritterLook } from "@shared/critter";
 import { critterTexture } from "@shared/critter-sprite";
 import { gameHref } from "@shared/nav";
 import { rand } from "@shared/random";
@@ -14,7 +14,8 @@ import { drawCafeIcon } from "../critter-cafe/art";
 import { drawWayHomeCard } from "../way-home/art";
 import { drawPatch } from "../garden/art";
 import { drawBakeryIcon } from "../bakery/art";
-import { drawCards, drawGoArrow, drawPuff, F, roomDesign } from "./art";
+import { drawWingsIcon } from "../sky-hop/art";
+import { C, drawCards, drawGoArrow, drawPuff, F, roomDesign } from "./art";
 import { GAME_ID, boing, critters, floatSprite, fx, rx, tappable, tex, world } from "./scene";
 import { TUB_X, cake, gate, table, gateClosed, gateOpen, itemOf, nestEgg, nestLook, patch, roomOf, stove, toyBox, toyClosed, toyOpen, tubBack, tubFront, vanity, wobbleEgg } from "./furniture";
 import type { Critter } from "./critters";
@@ -133,6 +134,34 @@ export const toyPortal = () => {
     { icon: tex(drawCards()), iconScale: 3, href: gameHref("critter-match", from) },
   );
 };
+
+// --- Trait games: only critters with something special (wings, …) can play
+// them. Tapping such a critter pops a button over it; adding a game is one
+// entry here.
+
+export interface TraitGame {
+  /** Does this critter have the trait? */
+  has: (look: CritterLook) => boolean;
+  icon: (look: CritterLook) => Texture;
+  iconScale: number;
+  /** Game folder under games/. */
+  game: string;
+}
+
+export const traitGames: TraitGame[] = [{ has: hasWings, icon: () => tex(drawWingsIcon()), iconScale: 3, game: "sky-hop" }];
+
+/** Show the trait games a critter can play over its head; false if it has none. */
+export function traitPortal(c: Critter): boolean {
+  const look = c.owned.look;
+  const open = traitGames.filter((t) => t.has(look));
+  if (!open.length) return false;
+  showPortal(
+    c.sprite.x,
+    c.sprite.y - 30 * C,
+    ...open.map((t) => ({ icon: t.icon(look), iconScale: t.iconScale, href: gameHref(t.game, { ...from, critter: c.owned.id }) })),
+  );
+  return true;
+}
 
 tappable(tubBack, () => (boing(tubFront), spaPortal()));
 tappable(vanity, () => (boing(vanity), mirrorPortal()));

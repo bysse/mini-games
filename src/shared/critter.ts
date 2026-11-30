@@ -594,6 +594,14 @@ export function rarity(look: CritterLook): Rarity {
   return hasHatchOnly(look) ? "rare" : "common";
 }
 
+/**
+ * Can this critter fly? Owls and dragons, and anyone wearing the wings
+ * accessory. Chicks are left out on purpose, so winged critters stay special
+ * (only they can play Sky Hop).
+ */
+export const hasWings = (look: CritterLook): boolean =>
+  look.species === "owl" || look.species === "dragon" || look.accessory === "wings";
+
 /** Chance an egg is special (golden or starry), with a hatch-only species inside. */
 export const SPECIAL_EGG_CHANCE = 0.05;
 /** Chance any other egg hatches with one hatch-only colour, pattern or accessory. */

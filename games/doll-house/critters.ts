@@ -16,7 +16,7 @@ import { C, F, HOUSE_TUB_W, HOUSE_X, roomDesign, SLIDE_END, SLIDE_TOP } from "./
 import { GAME_ID, GROUND_Y, HOUSE_R, ROOM_COUNT, SNOWMAN_X, boing, critterLayer, critters, dragging, floatSprite, fx, game, inBox, noteTex, roomAt, rx, state, tappable, text, toRoot, toWorld, ui, winter, zTex } from "./scene";
 import type { XY } from "./scene";
 import { FLOOR, S, TUB_SCALE, TUB_X, ball, bed, bedStand, cake, carried, gate, itemOf, patch, radio, roomOf, saveLayout, slide, sofa, sofaStand, stove, table, toyBox, tubBack, tubFront, tubTop, vanity } from "./furniture";
-import { bakeryPortal, cafePortal, gardenPortal, gatePortal, hidePortal, mirrorPortal, spaPortal, toyPortal } from "./portals";
+import { bakeryPortal, cafePortal, gardenPortal, gatePortal, hidePortal, mirrorPortal, spaPortal, toyPortal, traitPortal } from "./portals";
 import { zoomTarget } from "./zoom";
 import { biteCake } from "./cake";
 import { grantWish, makeWish, showWishPlace, wish } from "./wishes";
@@ -423,8 +423,9 @@ export function tapCritter(c: Critter) {
   if (!state.picnic && wish?.c === c) return showWishPlace(wish.kind);
   const at = toRoot(c.sprite.x, c.sprite.y - 30 * C);
   void toast(ui, text.hi(c.owned.name.toUpperCase()), at.x, at.y - 40, { color: palette.lemon, ms: 500, fontSize: 40 });
-  // ...then it shows what it wishes for.
-  if (!state.picnic) setTimeout(() => !state.picnic && !c.sprite.destroyed && !c.sleeping && makeWish({ c }), 450);
+  // ...then a critter with a special trait (wings…) offers the game only it
+  // can play; any other shows what it wishes for.
+  if (!state.picnic) setTimeout(() => !state.picnic && !c.sprite.destroyed && !c.sleeping && (traitPortal(c) || makeWish({ c })), 450);
 }
 
 // --- Furniture that critters react to
