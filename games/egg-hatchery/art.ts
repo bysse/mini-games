@@ -192,3 +192,12 @@ export function drawArrow(): PixelArt {
   a.poly([[4, 2], [17, 10], [4, 18]], palette.ink);
   return a;
 }
+
+/** A sleepy "z" floating up from a brooding critter, 9×9. */
+export function drawZ(): PixelArt {
+  const a = new PixelArt(9, 9, 1);
+  a.rect(1, 1, 7, 2, palette.sky).rect(1, 6, 7, 2, palette.sky);
+  a.line(6, 3, 2, 6, palette.sky).line(7, 3, 3, 6, palette.sky);
+  a.outline();
+  return a;
+}

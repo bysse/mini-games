@@ -24,11 +24,12 @@ import {
   drawEgg,
   drawNestBack,
   drawNestFront,
+  drawZ,
   eggFor,
   shellHalves,
   type EggSpec,
 } from "./art";
-import { eggsReady, noteHatch, recentHatches, restProgress } from "./limit";
+import { eggsReady, noteHatch, restingNests, restProgress, startBrooding, stopBrooding, type RestingNest } from "./limit";
 
 const text = strings({
   en: {
@@ -95,6 +96,7 @@ const nestFrontTex = artTexture(drawNestFront());
 const heartFull = heartTexture(palette.pink);
 const heartEmpty = heartTexture(0xffffff);
 const clockTex = Array.from({ length: CLOCK_FRAMES + 1 }, (_, i) => artTexture(drawClock(i / CLOCK_FRAMES)));
+const zTex = artTexture(drawZ());
 
 // --- An egg sitting in a nest. Container origin = egg bottom centre, units = art pixels.
 class EggView extends Container {
@@ -146,6 +148,8 @@ type State = "pick" | "warm" | "hatched" | "album";
 let state: State = "pick";
 let eggs: EggView[] = [];
 let resting: Container[] = [];
+/** Resting nests a critter can be dragged onto to brood. */
+let spots: RestSpot[] = [];
 let chosen: EggView | null = null;
 let warmth = 0;
 let hatchedName = "";
@@ -178,6 +182,8 @@ function clearScene() {
   updaters.clear();
   eggs = [];
   resting = [];
+  spots = [];
+  faceRow = null;
   chosen = null;
 }
 
@@ -203,12 +209,13 @@ function showPick() {
   }
   // Each hatch empties a nest for a while; it fills again by itself.
   const ready = eggsReady();
-  const emptied = recentHatches();
+  const emptied = restingNests();
   if (ready === 0) hint.text = "";
   SLOTS.forEach((x, i) => {
     if (i < ready) eggs.push(addEgg(x, i));
     else addRestingNest(x, emptied[i - ready]);
   });
+  refreshFaceRow();
 }
 
 const SLOTS = [212, 512, 812];
@@ -237,8 +244,27 @@ function addEgg(x: number, order: number): EggView {
   return e;
 }
 
-/** An empty nest resting since `since`, with a little clock that fills up; then an egg pops in. */
-function addRestingNest(x: number, since: number) {
+interface RestSpot {
+  x: number;
+  /** Nobody is brooding it yet. */
+  free(): boolean;
+  brood(owned: OwnedCritter): void;
+}
+
+const SIT_Y = -19;
+const CLOCK_Y = -26;
+const CLOCK_Y_BROODED = -54;
+
+/**
+ * An empty nest resting since `rest.t`, with a little clock that fills up;
+ * then an egg pops in. A critter can sit on it to brood: the clock runs
+ * faster while it dozes there, and a tap sends it off again.
+ */
+function addRestingNest(x: number, rest: RestingNest) {
+  let since = rest.t;
+  let from = rest.brooder?.from;
+  let sitter: { c: CritterSprite; owned: OwnedCritter } | null = null;
+
   const nest = new Container();
   const back = new Sprite(nestBackTex);
   back.anchor.set(0.5);
@@ -248,8 +274,9 @@ function addRestingNest(x: number, since: number) {
   front.y = -1;
   const clock = new Sprite(clockTex[0]);
   clock.anchor.set(0.5);
-  clock.y = -26;
-  nest.addChild(back, front, clock);
+  clock.y = CLOCK_Y;
+  const seat = new Container();
+  nest.addChild(back, seat, front, clock);
   nest.scale.set(5);
   nest.position.set(x, NEST_Y);
   nest.eventMode = "static";
@@ -257,31 +284,262 @@ function addRestingNest(x: number, since: number) {
   nest.hitArea = new Rectangle(-30, -42, 60, 52);
   let wiggle = 0;
   nest.on("pointertap", () => {
-    if (state !== "pick") return;
+    if (state !== "pick" || sitter) return;
     wiggle = 1;
     tone({ freq: 520, slideTo: 620, duration: 0.07, type: "triangle", volume: 0.05 });
   });
   scene.addChild(nest);
   resting.push(nest);
+
+  const sit = (owned: OwnedCritter) => {
+    const c = new CritterSprite(owned.look, 1);
+    c.y = SIT_Y;
+    c.react("blink", 0);
+    c.eventMode = "static";
+    c.cursor = "pointer";
+    c.hitArea = new Rectangle(-22, -24, 44, 34);
+    c.on("pointertap", (e) => {
+      e.stopPropagation();
+      if (state === "pick") sendOff();
+    });
+    seat.addChild(c);
+    sitter = { c, owned };
+  };
+
+  /** The brooder hops off the nest and away (`happy` when its egg has come). */
+  const leave = (happy: boolean) => {
+    if (!sitter) return;
+    const { c, owned } = sitter;
+    sitter = null;
+    const p = root.toLocal(c.getGlobalPosition());
+    c.destroy();
+    const away = new CritterSprite(owned.look, 5);
+    away.position.set(p.x, p.y);
+    away.react("happy", 0);
+    fx.addChild(away);
+    chirp(owned.look, owned.name, { happy });
+    floatHeart(p.x, p.y - 100);
+    const dir = x < 512 ? -1 : 1;
+    void tween(
+      650,
+      (t) => {
+        away.position.set(p.x + dir * 260 * t, p.y - 150 * Math.sin(t * Math.PI) + 120 * t);
+        away.alpha = 1 - Math.max(0, t - 0.5) / 0.5;
+        away.scale.set(1 - t * 0.3);
+      },
+      ease.linear,
+      away,
+    ).then(() => away.destroy());
+  };
+
+  const sendOff = () => {
+    since = stopBrooding(since);
+    from = undefined;
+    tone({ freq: 700, slideTo: 1000, duration: 0.1, type: "square", volume: 0.06 });
+    leave(false);
+    refreshFaceRow();
+  };
+
+  if (rest.brooder) {
+    const owned = getCollection().find((c) => c.id === rest.brooder?.id);
+    if (owned) sit(owned);
+  }
+
+  spots.push({
+    x,
+    free: () => !sitter && !nest.destroyed,
+    brood(owned) {
+      if (sitter || nest.destroyed) return;
+      const b = startBrooding(since, owned.id);
+      if (!b) return;
+      from = b.from;
+      sit(owned);
+      tone({ freq: 440, slideTo: 330, duration: 0.18, type: "triangle", volume: 0.06 });
+      floatHearts(fx, x, NEST_Y - 160, { count: 3, spread: 50, scale: 2 });
+      refreshFaceRow();
+    },
+  });
+
   let t = 0;
+  let nextZ = 0.4;
+  let nextHeart = 2;
   const tick = (dt: number) => {
     if (nest.destroyed) return void updaters.delete(tick);
     t += dt;
     wiggle = Math.max(0, wiggle - dt * 2.5);
-    clock.rotation = Math.sin(t * 20) * 0.25 * wiggle;
-    clock.y = -26 + Math.sin(t * 2.2) * 1.2;
-    const p = restProgress(since);
+    const clockY = sitter ? CLOCK_Y_BROODED : CLOCK_Y;
+    clock.y += (clockY + Math.sin(t * 2.2) * 1.2 - clock.y) * Math.min(1, dt * 8);
+    // A brooded clock ticks along briskly.
+    clock.rotation = sitter ? Math.sin(t * 9) * 0.08 : Math.sin(t * 20) * 0.25 * wiggle;
+    if (sitter) {
+      sitter.c.update(dt);
+      // Cosy: little z's drift up, and a heart now and then.
+      nextZ -= dt;
+      if (nextZ < 0) {
+        nextZ = rand(0.7, 1.1);
+        floatZ(x + 95, NEST_Y - 150);
+      }
+      nextHeart -= dt;
+      if (nextHeart < 0) {
+        nextHeart = rand(2.2, 3.5);
+        floatHeart(x + rand(-110, -80), NEST_Y - 130);
+      }
+    }
+    const p = restProgress(since, Date.now(), from);
     clock.texture = clockTex[Math.floor(p * CLOCK_FRAMES)];
     if (p < 1 || state !== "pick") return;
     // Rested: swap the empty nest for a fresh egg.
     updaters.delete(tick);
     resting = resting.filter((r) => r !== nest);
+    spots = spots.filter((s) => s.x !== x);
     burst(x, NEST_Y - 130, [palette.mint, palette.lemon, palette.paper], 10, 90);
+    leave(true);
     nest.destroy({ children: true });
     eggs.push(addEgg(x, 0));
     hint.text = text.pick;
+    refreshFaceRow();
   };
   updaters.add(tick);
+}
+
+/** A sleepy "z" drifting up and fading. */
+function floatZ(x: number, y: number) {
+  const z = new Sprite(zTex);
+  z.anchor.set(0.5);
+  z.position.set(x, y);
+  z.scale.set(0);
+  fx.addChild(z);
+  const drift = rand(10, 40);
+  void tween(
+    1400,
+    (t) => {
+      z.position.set(x + drift * t + Math.sin(t * 6) * 8, y - 90 * t);
+      z.scale.set(3.5 * Math.min(1, t * 4) * (0.8 + t * 0.4));
+      z.alpha = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
+    },
+    ease.outQuad,
+    z,
+  ).then(() => z.destroy());
+}
+
+// --- The brooders' row: faces of the player's critters on the floor, to drag onto a resting nest.
+
+const ROW_Y = 690;
+const ROW_SIZE = 5;
+let faceRow: Container | null = null;
+let rowPage = 0;
+
+/** Show the row while a resting nest has room for a brooder; critters already brooding stay on their nest. */
+function refreshFaceRow() {
+  if (faceRow) {
+    faceRow.destroy({ children: true });
+    faceRow = null;
+  }
+  if (state !== "pick" || !spots.some((s) => s.free())) return;
+  const busy = new Set(restingNests().flatMap((n) => (n.brooder ? [n.brooder.id] : [])));
+  const free = getCollection().filter((c) => !busy.has(c.id));
+  if (free.length === 0) return;
+  const pages = Math.ceil(free.length / ROW_SIZE);
+  rowPage = ((rowPage % pages) + pages) % pages;
+  const shown = free.slice(rowPage * ROW_SIZE, rowPage * ROW_SIZE + ROW_SIZE);
+
+  const row = new Container();
+  row.position.set(512, ROW_Y);
+  const step = 128;
+  const width = shown.length * step + 24 + (pages > 1 ? 2 * 104 : 0);
+  row.addChild(panel(width, 132, light(palette.peach, 0.35)));
+  shown.forEach((owned, i) => row.addChild(faceButton(owned, (i - (shown.length - 1) / 2) * step)));
+  if (pages > 1) {
+    const arrowTex = artTexture(drawArrow());
+    const turn = (d: number) => {
+      rowPage += d;
+      tone({ freq: 500, duration: 0.06, type: "square", volume: 0.05 });
+      refreshFaceRow();
+    };
+    const prev = new IconButton(arrowTex, () => turn(-1), { size: 88, iconScale: 2.4 });
+    prev.icon.scale.x = -2.4;
+    prev.x = -width / 2 + 60;
+    const next = new IconButton(arrowTex, () => turn(1), { size: 88, iconScale: 2.4 });
+    next.x = width / 2 - 60;
+    row.addChild(prev, next);
+  }
+  scene.addChild(row);
+  faceRow = row;
+}
+
+/** A face in the row: tap to say hi, drag onto a resting nest to brood it. */
+function faceButton(owned: OwnedCritter, x: number): Container {
+  const face = new Sprite(critterTexture(owned.look));
+  face.anchor.set(0.5);
+  face.scale.set(2.3);
+  face.x = x;
+  face.hitArea = new Rectangle(-26, -26, 52, 52);
+  let held: CritterSprite | null = null;
+  let start = { x: 0, y: 0 };
+  let moved = 0;
+  let target: RestSpot | null = null;
+  const spotAt = (px: number, py: number) =>
+    spots.find((s) => s.free() && Math.abs(px - s.x) < 150 && py > NEST_Y - 320 && py < NEST_Y + 60) ?? null;
+  draggable(game, face, {
+    onStart(p) {
+      if (state !== "pick" || held) return false;
+      start = { x: p.x, y: p.y };
+      moved = 0;
+      held = new CritterSprite(owned.look, 3);
+      held.position.set(p.x, p.y - 40);
+      held.react("happy", 0);
+      held.scale.set(0.8);
+      fx.addChild(held);
+      face.alpha = 0.35;
+      tone({ freq: rand(600, 800), duration: 0.06, type: "square", volume: 0.05 });
+    },
+    onMove(p) {
+      if (!held) return;
+      moved = Math.max(moved, Math.hypot(p.x - start.x, p.y - start.y));
+      held.position.set(p.x, p.y - 40);
+      held.scale.set(1);
+      const over = spotAt(p.x, p.y);
+      if (over !== target) {
+        target = over;
+        glow.clear();
+        if (over) {
+          glow.circle(over.x, NEST_Y - 70, 150).fill({ color: palette.lemon, alpha: 0.3 });
+          tone({ freq: 700, duration: 0.05, type: "triangle", volume: 0.04 });
+        }
+      }
+    },
+    onEnd(p) {
+      const c = held;
+      held = null;
+      glow.clear();
+      target = null;
+      if (!c) return;
+      const spot = state === "pick" ? spotAt(p.x, p.y) : null;
+      if (spot) {
+        c.destroy();
+        spot.brood(owned);
+        return;
+      }
+      if (moved < 20) chirp(owned.look, owned.name);
+      // Not on a nest: back to the row.
+      const sx = c.x;
+      const sy = c.y;
+      const home = face.destroyed ? { x: sx, y: ROW_Y } : root.toLocal(face.getGlobalPosition());
+      void tween(
+        220,
+        (t) => {
+          c.position.set(sx + (home.x - sx) * t, sy + (home.y - sy) * t);
+          c.scale.set(1 - t * 0.25);
+        },
+        ease.outQuad,
+        c,
+      ).then(() => {
+        c.destroy();
+        if (!face.destroyed) face.alpha = 1;
+      });
+    },
+  });
+  return face;
 }
 
 function choose(e: EggView) {
@@ -301,6 +559,13 @@ function choose(e: EggView) {
     void tween(250, (t) => (r.alpha = 1 - t), ease.linear, r).then(() => r.destroy({ children: true }));
   }
   resting = [];
+  spots = [];
+  if (faceRow) {
+    const row = faceRow;
+    faceRow = null;
+    row.eventMode = "none";
+    void tween(250, (t) => (row.alpha = 1 - t), ease.linear, row).then(() => row.destroy({ children: true }));
+  }
   e.eventMode = "none";
   const sx = e.x;
   const sy = e.y;
