@@ -703,7 +703,7 @@ export function tickWander(dt: number) {
 // at the furniture in its room: bounces the playroom ball, naps on the sofa or
 // admires itself in the bedroom mirror. Only places it's left in are saved (a
 // floor spot or the sofa, where it's restored awake), never the activity.
-// At night only naps.
+// At night only naps, and those last until morning.
 
 export type IdleKind = "ball" | "nap" | "mirror";
 export interface Idle {
@@ -771,7 +771,7 @@ export function beginIdle(c: Critter, kind: IdleKind) {
     s.calm();
     return;
   }
-  c.idle = { kind, t: 0, step: 0, dur: kind === "ball" ? 3 : kind === "mirror" ? 3.2 : state.isNight ? rand(20, 35) : rand(8, 14) };
+  c.idle = { kind, t: 0, step: 0, dur: kind === "ball" ? 3 : kind === "mirror" ? 3.2 : rand(8, 14) };
   if (kind === "nap") {
     s.react("blink", 0);
     tone({ freq: 392, slideTo: 262, duration: 0.5, type: "sine", volume: 0.04 }); // a sleepy sigh
@@ -827,6 +827,8 @@ function tickIdleOne(c: Critter, dt: number) {
       sparkleBurst(fx, g.x, g.y, { count: 4, dist: 26, colors: [palette.pink, 0xffffff], scale: 1.6 });
     }
   }
+  // At night a napper dozes on until the sun comes up (or a tap or the radio wakes it).
+  if (it.kind === "nap" && state.isNight) it.t = Math.min(it.t, it.dur - 0.5);
   if (it.t < it.dur) return;
   endIdle(c);
   if (it.kind === "nap") {
