@@ -16,6 +16,7 @@ import { drawPatch } from "../garden/art";
 import { drawBakeryIcon } from "../bakery/art";
 import { drawWingsIcon } from "../sky-hop/art";
 import { drawRainbowSlideIcon } from "../rainbow-slide/art";
+import { drawPenguinSlideIcon } from "../penguin-slide/art";
 import { C, drawCards, drawGoArrow, drawPuff, F, roomDesign } from "./art";
 import { GAME_ID, boing, critters, floatSprite, fx, rx, tappable, tex, world } from "./scene";
 import { TUB_X, cake, gate, table, gateClosed, gateOpen, itemOf, nestEgg, nestLook, patch, roomOf, stove, toyBox, toyClosed, toyOpen, tubBack, tubFront, vanity, wobbleEgg } from "./furniture";
@@ -151,9 +152,11 @@ export interface TraitGame {
 
 const wingsTex = tex(drawWingsIcon());
 const rainbowTex = tex(drawRainbowSlideIcon());
+const penguinTex = tex(drawPenguinSlideIcon());
 export const traitGames: TraitGame[] = [
   { has: hasWings, icon: () => wingsTex, iconScale: 3, game: "sky-hop" },
   { has: (look) => look.species === "unicorn", icon: () => rainbowTex, iconScale: 4, game: "rainbow-slide" },
+  { has: (look) => look.species === "penguin", icon: () => penguinTex, iconScale: 4, game: "penguin-slide" },
 ];
 
 /** Show the trait games a critter can play over its head; false if it has none. */
