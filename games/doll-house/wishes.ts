@@ -24,6 +24,8 @@ export interface Wish {
   c: Critter;
   kind: WishKind;
   bubble: Container;
+  /** The icon in the bubble: its texture is made for this wish and freed with it. */
+  icon: Sprite;
   age: number;
 }
 /** Seconds between one wish ending (granted or faded) and the next. */
@@ -70,7 +72,7 @@ export function makeWish(forced?: { c?: Critter; kind?: WishKind }): boolean {
   bubble.on("pointertap", () => showWishPlace(kind));
   bubble.scale.set(0);
   fx.addChild(bubble);
-  wish = { c, kind, bubble, age: 0 };
+  wish = { c, kind, bubble, icon, age: 0 };
   c.sprite.react("surprised", 500);
   tone({ freq: 660, slideTo: 990, duration: 0.12, type: "sine", volume: 0.07 });
   setTimeout(() => tone({ freq: 990, duration: 0.08, type: "sine", volume: 0.06 }), 150);
@@ -115,7 +117,7 @@ function weightedPick<T>(items: T[], weight: (t: T) => number): T {
 
 export function endWish(happy: boolean) {
   if (!wish) return;
-  const { bubble } = wish;
+  const { bubble, icon } = wish;
   wish = null;
   wishTimer = WISH_GAP;
   if (happy) sparkleAt(bubble);
@@ -123,7 +125,12 @@ export function endWish(happy: boolean) {
   void tween(happy ? 120 : 600, (t) => {
     bubble.scale.set(s0 * (1 - t));
     if (!happy) bubble.alpha = 1 - t;
-  }, ease.inQuad, bubble).then(() => bubble.destroy({ children: true }));
+  }, ease.inQuad, bubble).then(() => {
+    // Only the icon's texture: the thought cloud's is shared by every wish.
+    const t = icon.texture;
+    bubble.destroy({ children: true });
+    t.destroy(true);
+  });
 }
 
 export function sparkleAt(bubble: Container) {
