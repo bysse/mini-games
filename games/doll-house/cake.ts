@@ -2,7 +2,7 @@ import { pixelBurst, sparkleBurst } from "@shared/effects";
 import { biteTableCake, tableCakeArt, tableCakeBites } from "@shared/table-cake";
 import { tone } from "@shared/sound";
 import { palette } from "@shared/theme";
-import { drawCake, F } from "./art";
+import { F } from "./art";
 import { fx, tex } from "./scene";
 import { cake } from "./furniture";
 
@@ -13,8 +13,14 @@ import { cake } from "./furniture";
 
 export const bakedCakeOnTable = () => tableCakeBites() !== null;
 
+/** The plain cake's picture is kept; Bakery cake pictures are freed when replaced. */
+const plainTex = cake.texture;
+
 export function refreshCake() {
-  cake.texture = tex(tableCakeArt() ?? drawCake());
+  const art = tableCakeArt();
+  const old = cake.texture;
+  cake.texture = art ? tex(art) : plainTex;
+  if (old !== plainTex && old !== cake.texture) old.destroy(true);
 }
 refreshCake();
 // Coming back from the Bakery with the browser's back button may show a cached page.

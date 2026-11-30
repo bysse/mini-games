@@ -7,6 +7,7 @@
  * Pixi-free.
  */
 import { EMPTY, PixelArt } from "./pixel-draw";
+import { palette } from "./theme";
 import { load, remove, save } from "./storage";
 
 export const TABLE_CAKE_KEY = "bakery:table-cake";
@@ -89,6 +90,54 @@ function bitten(a: PixelArt, bites: number): PixelArt {
     for (const [cx, cy] of spots.slice(0, bites)) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < r) return false;
     return true;
   });
-  // Ink along the new edge.
-  return out.outline();
+  // A bite can cut a piece off (a candle flame, a sprinkle): keep only the cake itself.
+  return largestPiece(out).outline();
+}
+
+/**
+ * The biggest connected piece, without its old outline (the outline is what
+ * would still join a cut-off piece to the rest), ready to be outlined again.
+ */
+function largestPiece(a: PixelArt): PixelArt {
+  const { w, h } = a;
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? EMPTY : a.px[y * w + x]);
+  const ink = palette.ink;
+  // Drop the outline: ink touching the outside.
+  const keep = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const c = at(x, y);
+      if (c === EMPTY) continue;
+      const edge = at(x - 1, y) === EMPTY || at(x + 1, y) === EMPTY || at(x, y - 1) === EMPTY || at(x, y + 1) === EMPTY;
+      keep[y * w + x] = c === ink && edge ? 0 : 1;
+    }
+  // Label pieces (4-connected) and find the biggest.
+  const piece = new Int32Array(w * h).fill(-1);
+  let best = -1;
+  let bestSize = 0;
+  for (let i = 0, n = 0; i < w * h; i++) {
+    if (!keep[i] || piece[i] >= 0) continue;
+    const stack = [i];
+    piece[i] = n;
+    let size = 0;
+    while (stack.length) {
+      const j = stack.pop()!;
+      size++;
+      const x = j % w;
+      const y = (j - x) / w;
+      for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const k = ny * w + nx;
+        if (keep[k] && piece[k] < 0) {
+          piece[k] = n;
+          stack.push(k);
+        }
+      }
+    }
+    if (size > bestSize) [best, bestSize] = [n, size];
+    n++;
+  }
+  const out = new PixelArt(w, h);
+  for (let i = 0; i < w * h; i++) if (piece[i] === best) out.px[i] = a.px[i];
+  return out;
 }

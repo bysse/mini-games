@@ -4,7 +4,7 @@
  * goes to the Doll House kitchen table until the critters have eaten it.
  */
 import "@shared/base.css";
-import { Container, Graphics, Sprite, type Texture, Ticker } from "pixi.js";
+import { Container, Graphics, Sprite, Texture, Ticker } from "pixi.js";
 import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
 import { getCollection } from "@shared/collection";
@@ -69,6 +69,12 @@ root.addChild(bg, pickLayer, deco, fx);
 
 const tex = (art: PixelArt): Texture => artTexture(art);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Show a freshly drawn picture on a sprite and free the one it replaces. */
+function swap(s: Sprite, t: Texture) {
+  const old = s.texture;
+  s.texture = t;
+  if (old !== t && old !== Texture.EMPTY) old.destroy(true);
+}
 
 /** Design units per art pixel: the oven scene, and the cake while decorating (set by the layout). */
 let P_OVEN = 5;
@@ -134,11 +140,11 @@ let tinHome = { x: 300, y: 600 };
 
 function refreshPick() {
   for (const { s, btn } of shapeButtons) {
-    btn.setTexture(tex(drawBaked(s, batter)));
+    swap(btn.icon, tex(drawBaked(s, batter)));
     btn.setSelected(s === shape);
   }
   for (const { b, btn } of batterButtons) btn.setSelected(b === batter);
-  tin.texture = tex(drawRaw(shape, batter));
+  swap(tin, tex(drawRaw(shape, batter)));
 }
 
 function chooseShape(s: Shape) {
@@ -251,7 +257,7 @@ async function bake() {
   await wait(350);
   oven.texture = ovenTex.open;
   // Out it comes, risen and golden.
-  baked.texture = tex(drawBaked(shape, batter));
+  swap(baked, tex(drawBaked(shape, batter)));
   baked.visible = true;
   baked.position.set(m.x, m.y + 40);
   baked.scale.set(P_OVEN * 0.45);
