@@ -148,7 +148,8 @@ export interface TraitGame {
   game: string;
 }
 
-export const traitGames: TraitGame[] = [{ has: hasWings, icon: () => tex(drawWingsIcon()), iconScale: 3, game: "sky-hop" }];
+const wingsTex = tex(drawWingsIcon());
+export const traitGames: TraitGame[] = [{ has: hasWings, icon: () => wingsTex, iconScale: 3, game: "sky-hop" }];
 
 /** Show the trait games a critter can play over its head; false if it has none. */
 export function traitPortal(c: Critter): boolean {
