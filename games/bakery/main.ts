@@ -556,6 +556,10 @@ if (import.meta.env.DEV) {
     get steps() {
       return board?.deco.steps.map((s) => s.kind) ?? [];
     },
+    /** The toppings on the cake now (id, top-left canvas pixel). */
+    get toppings() {
+      return board?.deco.placed().map(({ id, x, y }) => ({ id, x, y })) ?? [];
+    },
     finale: () => (finale ? { house: scr(finale.house), again: scr(finale.again) } : null),
   };
 }

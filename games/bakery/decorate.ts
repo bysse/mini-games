@@ -1,7 +1,7 @@
 /**
  * Decorating, like a little drawing app on a pixel grid: pipe icing with a
- * finger, shake a jar to scatter sprinkles, drag toppings on, undo the last
- * thing. Nothing here knows it's a cake: give it a plain base (fill only, no
+ * finger, shake a jar to scatter sprinkles, drag toppings on (and later
+ * around, or off again), undo the last thing. Nothing here knows it's a cake: give it a plain base (fill only, no
  * outline) and the tools, and it works for anything flat to decorate (a pizza
  * would pass dough, sauce colours, cheese jars and its own toppings).
  *
@@ -41,7 +41,20 @@ export type Step =
   | { kind: "icing"; color: number; pts: number[] }
   | { kind: "sprinkles"; bits: number[] }
   /** x, y: the topping's top-left corner on the canvas. */
-  | { kind: "topping"; id: string; x: number; y: number };
+  | { kind: "topping"; id: string; x: number; y: number }
+  /**
+   * A placed topping picked up again: `of` is the index of its "topping"
+   * step, `to` its new top-left corner, or null if it was taken off.
+   */
+  | { kind: "move"; of: number; to: { x: number; y: number } | null };
+
+/** A topping as it is now: `of` is the index of the step that put it on. */
+export interface Placed {
+  of: number;
+  id: string;
+  x: number;
+  y: number;
+}
 
 /** Icing brush radius, in grid pixels. */
 const BRUSH = 1.8;
@@ -106,8 +119,64 @@ export class Decoration {
     return this.toppingArt.get(id)!;
   }
 
-  /** Draw the whole picture, in canvas pixels (margin included). */
-  render(): PixelArt {
+  /** The toppings on now, in drawing order (the last one put or moved, last). */
+  placed(): Placed[] {
+    const on = new Map<number, Placed>();
+    this.steps.forEach((s, i) => {
+      if (s.kind === "topping") on.set(i, { of: i, id: s.id, x: s.x, y: s.y });
+      else if (s.kind === "move") {
+        const p = on.get(s.of);
+        if (!p) return;
+        on.delete(s.of);
+        if (s.to) on.set(s.of, { ...p, ...s.to });
+      }
+    });
+    return [...on.values()];
+  }
+
+  /**
+   * The topmost topping drawn at (or within `slack` of) canvas pixel (x, y),
+   * so a finger doesn't have to hit it exactly.
+   */
+  toppingAt(x: number, y: number, slack = 2): Placed | null {
+    const all = this.placed();
+    for (let k = all.length - 1; k >= 0; k--) {
+      const p = all[k];
+      const t = this.topping(p.id);
+      for (let j = Math.floor(y - slack); j <= y + slack; j++)
+        for (let i = Math.floor(x - slack); i <= x + slack; i++) {
+          if ((i + 0.5 - x) ** 2 + (j + 0.5 - y) ** 2 > slack * slack) continue;
+          const tx = i - p.x;
+          const ty = j - p.y;
+          if (tx >= 0 && ty >= 0 && tx < t.w && ty < t.h && t.px[ty * t.w + tx] !== EMPTY) return p;
+        }
+    }
+    return null;
+  }
+
+  /**
+   * Top-left corner for a topping centred on canvas pixel (cx, cy), kept
+   * inside the canvas.
+   */
+  corner(id: string, cx: number, cy: number): { x: number; y: number } {
+    const t = this.topping(id);
+    return {
+      x: Math.round(Math.max(0, Math.min(this.w - t.w, cx - t.w / 2))),
+      y: Math.round(Math.max(0, Math.min(this.h - t.h, cy - t.h / 2))),
+    };
+  }
+
+  /** Would a topping centred on (cx, cy) stand on the base (or near enough)? */
+  standsOn(id: string, cx: number, cy: number): boolean {
+    // Its bottom middle should be on the base, or close.
+    return this.nearBase(cx, cy + this.topping(id).h / 2 - 2, 5) !== null;
+  }
+
+  /**
+   * Draw the whole picture, in canvas pixels (margin included). `without`
+   * leaves out the topping put on by that step (it's being carried).
+   */
+  render(without = -1): PixelArt {
     const { w, h, mask } = this;
     const n = w * h;
     const col = new Int32Array(n).fill(EMPTY);
@@ -121,7 +190,6 @@ export class Decoration {
       kind[i] = k;
     };
     const out = this.outlined.map((c) => c);
-    const stickers: Step[] = [];
     for (const s of this.steps) {
       if (s.kind === "icing") {
         const p = s.pts;
@@ -146,7 +214,7 @@ export class Decoration {
           else if (shape === DOWN) put(x, y + 1, c, 2);
           else if (shape === PEARL) put(x + 1, y, c, 2), put(x, y + 1, c, 2), put(x + 1, y + 1, c, 2);
         }
-      } else stickers.push(s);
+      }
     }
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
@@ -163,7 +231,11 @@ export class Decoration {
       }
     // Toppings always sit on top, in the order they were put on.
     // (A step's x, y is where the topping's canvas corner goes, both in canvas pixels.)
-    for (const s of stickers) if (s.kind === "topping") { const t = this.topping(s.id); out.stamp(t, s.x + t.margin - out.margin, s.y + t.margin - out.margin); }
+    for (const p of this.placed()) {
+      if (p.of === without) continue;
+      const t = this.topping(p.id);
+      out.stamp(t, p.x + t.margin - out.margin, p.y + t.margin - out.margin);
+    }
     return out;
   }
 }
@@ -217,7 +289,8 @@ export function shrink(art: PixelArt, k = 2): PixelArt {
 
 /**
  * The decoration on screen, `pixel` design units per grid pixel, anchored at
- * its bottom centre. Pipes icing where a finger draws on it.
+ * its bottom centre. Pipes icing where a finger draws on it; a finger on a
+ * topping picks it up instead, to put it somewhere else or drag it off.
  */
 export class Board extends Container {
   readonly sprite: Sprite;
@@ -229,6 +302,12 @@ export class Board extends Container {
   enabled = true;
   /** Called after every change (a step added, grown or undone). */
   onChange: () => void = () => {};
+  /** Where a picked-up topping is drawn (a layer above everything is best). */
+  layer: Container = this;
+  /** Where a topping taken off the board flies back to, if anywhere. */
+  homeOf: (id: string) => Container | null = () => null;
+  /** The step of the topping being carried (left out of the picture). */
+  private carrying = -1;
 
   constructor(
     private readonly game: Game,
@@ -271,7 +350,7 @@ export class Board extends Container {
   }
 
   redraw() {
-    const art = this.deco.render();
+    const art = this.deco.render(this.carrying);
     const ctx = this.canvas.getContext("2d")!;
     ctx.clearRect(0, 0, art.w, art.h);
     ctx.drawImage(art.toCanvas(), 0, 0);
@@ -298,10 +377,16 @@ export class Board extends Container {
   private pipe() {
     let step: (Step & { kind: "icing" }) | null = null;
     let last = 0;
+    let carry: Carry | null = null;
     draggable(this.game, this, {
       onStart: (p) => {
         if (!this.enabled) return false;
         const [x, y] = this.toGrid(p);
+        const top = this.deco.toppingAt(x, y);
+        if (top) {
+          carry = this.pickUp(top, p);
+          return;
+        }
         // Only a touch on (or right next to) the base starts piping.
         if (!this.deco.nearBase(x, y, 3)) return false;
         step = { kind: "icing", color: this.icing, pts: [x, y] };
@@ -309,6 +394,7 @@ export class Board extends Container {
         tone({ freq: 300, slideTo: 420, duration: 0.08, type: "sine", volume: 0.06 });
       },
       onMove: (p) => {
+        if (carry) return this.carryTo(carry, p);
         if (!step || !this.deco.steps.includes(step)) return;
         const [x, y] = this.toGrid(p);
         const lx = step.pts[step.pts.length - 2];
@@ -325,9 +411,131 @@ export class Board extends Container {
       },
       onEnd: () => {
         step = null;
+        if (carry) this.putDown(carry);
+        carry = null;
       },
     });
   }
+
+  // --- Moving toppings
+
+  /** Lift a placed topping off the picture; it follows the finger from here. */
+  private pickUp(top: Placed, p: Point): Carry {
+    const art = this.deco.topping(top.id);
+    const tex = artTexture(art);
+    const at = this.fromGrid(top.x + art.w / 2, top.y + art.h / 2, this.layer);
+    const finger = this.layer.toLocal(p, this.game.root);
+    const shadow = new Sprite(tex);
+    shadow.anchor.set(0.5);
+    shadow.scale.set(this.pixel);
+    shadow.tint = 0x000000;
+    shadow.alpha = 0.22;
+    shadow.position.copyFrom(at);
+    const sprite = new Sprite(tex);
+    sprite.anchor.set(0.5);
+    sprite.scale.set(this.pixel);
+    sprite.position.copyFrom(at);
+    this.layer.addChild(shadow, sprite);
+    const c: Carry = {
+      top,
+      step: this.deco.steps[top.of],
+      sprite,
+      shadow,
+      grab: { x: at.x - finger.x, y: at.y - finger.y },
+      lift: 0,
+      moved: false,
+    };
+    this.carrying = top.of;
+    this.redraw();
+    tone({ freq: 600, slideTo: 800, duration: 0.06, type: "square", volume: 0.04 });
+    // Up it comes, a little bigger, its shadow left on the cake.
+    const P = this.pixel;
+    void tween(120, (k) => {
+      c.lift = k * P * 3;
+      sprite.scale.set(P * (1 + 0.15 * k));
+      sprite.position.set(shadow.x, shadow.y - c.lift);
+    }, ease.outQuad, sprite);
+    return c;
+  }
+
+  private carryTo(c: Carry, p: Point) {
+    const finger = this.layer.toLocal(p, this.game.root);
+    const x = finger.x + c.grab.x;
+    const y = finger.y + c.grab.y;
+    if (Math.hypot(x - c.shadow.x, y - c.shadow.y) > 0.5) c.moved = true;
+    c.shadow.position.set(x, y);
+    c.sprite.position.set(x, y - c.lift);
+    // The shadow only shows where the topping would land.
+    const [gx, gy] = this.carriedAt(c);
+    c.shadow.visible = this.deco.standsOn(c.top.id, gx, gy);
+  }
+
+  /** Canvas pixel under the carried topping's middle (where it would land). */
+  private carriedAt(c: Carry): [number, number] {
+    return this.toGrid(this.game.root.toLocal(this.layer.toGlobal(c.shadow.position)));
+  }
+
+  /** Let go: it lands where it is, or goes back to the tray if off the board. */
+  private putDown(c: Carry) {
+    const { sprite, shadow, top } = c;
+    const done = () => {
+      sprite.texture.destroy(true);
+      sprite.destroy();
+      shadow.destroy();
+    };
+    this.carrying = -1;
+    // Undone from under the finger: just let it go.
+    if (this.deco.steps[top.of] !== c.step || !this.deco.placed().some((p) => p.of === top.of)) {
+      done();
+      this.redraw();
+      return;
+    }
+    const [gx, gy] = this.carriedAt(c);
+    if (!this.deco.standsOn(top.id, gx, gy)) {
+      this.add({ kind: "move", of: top.of, to: null });
+      shadow.visible = false;
+      tone({ freq: 500, slideTo: 300, duration: 0.12, type: "triangle", volume: 0.06 });
+      const home = this.homeOf(top.id);
+      const from = { x: sprite.x, y: sprite.y };
+      const to = home ? this.layer.toLocal(home.getGlobalPosition()) : { x: from.x, y: from.y + 300 };
+      const s0 = sprite.scale.x;
+      void tween(home ? 280 : 400, (k) => {
+        sprite.position.set(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k - (home ? Math.sin(k * Math.PI) * 60 : 0));
+        sprite.scale.set(s0 * (1 - 0.4 * k));
+        sprite.alpha = 1 - k * 0.7;
+      }, ease.outQuad, sprite).then(done);
+      return;
+    }
+    const to = this.deco.corner(top.id, gx, gy);
+    if (!c.moved || (to.x === top.x && to.y === top.y)) {
+      // Picked up and put back: no step.
+      done();
+      this.redraw();
+      tone({ freq: 220, slideTo: 160, duration: 0.07, type: "sine", volume: 0.1 });
+      return;
+    }
+    done();
+    this.add({ kind: "move", of: top.of, to });
+    tone({ freq: 220, slideTo: 160, duration: 0.07, type: "sine", volume: 0.14 });
+    const art = this.deco.topping(top.id);
+    const at = this.fromGrid(to.x + art.w / 2, to.y + art.h / 2, this.layer);
+    sparkleBurst(this.layer, at.x, at.y, { count: 4, dist: 30, scale: 2, colors: [palette.lemon, 0xffffff] });
+  }
+}
+
+/** A topping being carried around the board by a finger. */
+interface Carry {
+  top: Placed;
+  /** Its "topping" step, to notice it being undone meanwhile. */
+  step: Step;
+  sprite: Sprite;
+  /** Where it would land, under it on the cake. */
+  shadow: Sprite;
+  /** Topping middle minus finger, so it doesn't jump to the finger. */
+  grab: { x: number; y: number };
+  /** How far up it's lifted, in layer units. */
+  lift: number;
+  moved: boolean;
 }
 
 /**
@@ -368,6 +576,10 @@ export class Tray {
       this.buttons.push(btn);
     }
     this.selectIcing(tools.icings[0], true);
+    board.layer = fx;
+    const ids = tools.toppings.map((t) => t.id);
+    const firstTopping = this.buttons.length - ids.length;
+    board.homeOf = (id) => this.buttons[firstTopping + ids.indexOf(id)] ?? null;
   }
 
   get icing() {
@@ -565,11 +777,8 @@ export class Tray {
   /** Topping let go: stick it where it is if that's on the board. */
   private drop(id: string, s: Sprite): boolean {
     this.endShake();
-    const art = this.board.deco.topping(id);
     const [gx, gy] = this.board.toGrid(this.game.root.toLocal(this.fx.toGlobal({ x: s.x, y: s.y })));
-    // Its bottom middle should be on the base, or near enough.
-    const foot = this.board.deco.nearBase(gx, gy + art.h / 2 - 2, 5);
-    if (!foot) return false;
+    if (!this.board.deco.standsOn(id, gx, gy)) return false;
     this.stick(id, gx, gy);
     return true;
   }
@@ -598,9 +807,7 @@ export class Tray {
   /** Add the topping step centred on grid (cx, cy), kept inside the canvas. */
   private stick(id: string, cx: number, cy: number) {
     const art = this.board.deco.topping(id);
-    const { w, h } = this.board.deco;
-    const x = Math.round(Math.max(0, Math.min(w - art.w, cx - art.w / 2)));
-    const y = Math.round(Math.max(0, Math.min(h - art.h, cy - art.h / 2)));
+    const { x, y } = this.board.deco.corner(id, cx, cy);
     this.board.add({ kind: "topping", id, x, y });
     tone({ freq: 220, slideTo: 160, duration: 0.07, type: "sine", volume: 0.14 });
     const at = this.board.fromGrid(x + art.w / 2, y + art.h / 2, this.fx);
