@@ -6,16 +6,22 @@ import { palette } from "@shared/theme";
 export const EGG_W = 32;
 export const EGG_H = 40;
 
-export type EggPattern = "spots" | "zigzag" | "stripes" | "dots" | "hearts";
+export type EggPattern = "spots" | "zigzag" | "stripes" | "dots" | "hearts" | "sparkles" | "stars";
 
 export interface EggSpec {
   base: number;
   accent: number;
   pattern: EggPattern;
+  /** A special egg (golden or starry) with a rare critter inside. */
+  special?: boolean;
 }
 
-/** Egg colours hint at the critter inside. */
-export function eggFor(critterColor: number): EggSpec {
+/** Egg colours hint at the critter inside; special eggs are golden or starry. */
+export function eggFor(critterColor: number, special = false): EggSpec {
+  if (special)
+    return Math.random() < 0.5
+      ? { base: 0xffd86b, accent: 0xffffff, pattern: "sparkles", special }
+      : { base: 0x7b83d6, accent: palette.lemon, pattern: "stars", special };
   return {
     base: light(critterColor, 0.6),
     accent: critterColor === 0xfaf6f0 ? palette.lavender : dark(critterColor, 0.05),
@@ -67,6 +73,12 @@ export function drawEgg(spec: EggSpec, stage = 0): PixelArt {
         a.rect(x, y, 1, 3, accent, on);
         a.rect(x, y - 12, 1, 2, light(accent, 0.3), on);
       }
+      break;
+    case "sparkles":
+      for (const [x, y] of [[9, 12], [21, 9], [18, 21], [8, 27], [24, 30], [14, 35]]) a.grid(x - 1, y - 1, [".a.", "aaa", ".a."], { a: accent });
+      break;
+    case "stars":
+      for (const [x, y] of [[10, 13], [21, 10], [19, 23], [8, 29], [24, 32], [14, 36]]) a.grid(x - 2, y - 2, ["..a..", ".aaa.", "aaaaa", ".aaa.", ".a.a."], { a: accent });
       break;
     case "hearts":
       for (const [x, y] of [[9, 13], [20, 19], [10, 28], [22, 31]]) {

@@ -6,13 +6,15 @@
  * Pixi-free: returns PixelArt. Games turn it into textures with
  * `critterTexture` in critter-sprite.ts.
  */
-import { dark, EMPTY, light, mix, onlyOn, PixelArt } from "./pixel-draw";
+import { dark, EMPTY, light, type Mask, mix, onlyOn, PixelArt } from "./pixel-draw";
 import { pick } from "./random";
 import { palette } from "./theme";
 
 export const SIZE = 48;
 
 export const SPECIES = ["cat", "bunny", "bear", "mouse", "puppy", "chick", "frog", "pig", "fox", "slime"] as const;
+/** Only hatched from special eggs; Face Maker doesn't offer them. */
+export const HATCH_SPECIES = ["dragon", "unicorn", "penguin", "owl"] as const;
 export const COLORS = [
   palette.pink,
   palette.peach,
@@ -25,16 +27,21 @@ export const COLORS = [
   0xbdb6cc, // cloud grey
   0xff9e80, // coral
 ] as const;
+/** Hatch-only colours: gold and midnight blue. */
+export const HATCH_COLORS = [0xf2c14e, 0x7b83d6] as const;
 export const EYES = ["sparkle", "dot", "happy", "closed", "wink", "star", "heart", "round"] as const;
 export const MOUTHS = ["smile", "cat", "open", "tongue", "o", "flat"] as const;
 export const ACCESSORIES = ["none", "bow", "flower", "crown", "leaf", "party", "glasses"] as const;
 export const PATTERNS = ["none", "spots", "belly", "stripes", "patch"] as const;
+/** Hatch-only extras. */
+export const HATCH_ACCESSORIES = ["halo", "wings", "star"] as const;
+export const HATCH_PATTERNS = ["rainbow", "stars", "hearts"] as const;
 
-export type Species = (typeof SPECIES)[number];
+export type Species = (typeof SPECIES)[number] | (typeof HATCH_SPECIES)[number];
 export type Eyes = (typeof EYES)[number];
 export type Mouth = (typeof MOUTHS)[number];
-export type Accessory = (typeof ACCESSORIES)[number];
-export type Pattern = (typeof PATTERNS)[number];
+export type Accessory = (typeof ACCESSORIES)[number] | (typeof HATCH_ACCESSORIES)[number];
+export type Pattern = (typeof PATTERNS)[number] | (typeof HATCH_PATTERNS)[number];
 
 export interface CritterLook {
   species: Species;
@@ -188,6 +195,80 @@ const species: Record<Species, SpeciesDraw> = {
       a.ellipse(19, 13, 1.5, 3, light(c, 0.7));
     },
   },
+  // --- Hatch-only species
+  dragon: {
+    back(a, c) {
+      // Horns on top and spiky fins at the sides.
+      a.poly([[15, 19], [12, 6], [21, 16]], c);
+      a.poly([[33, 19], [36, 6], [27, 16]], c);
+      a.poly([[10, 30], [2, 22], [5, 31], [1, 34], [10, 36]], c);
+      a.poly([[38, 30], [46, 22], [43, 31], [47, 34], [38, 36]], c);
+    },
+    front(a, c) {
+      a.poly([[21, 17], [24, 11], [27, 17]], c); // crest
+    },
+    details(a, c) {
+      const horn = 0xfff0c0;
+      const on = onlyOn(c, dark(c), light(c, 0.6));
+      a.poly([[15, 18], [12.5, 7], [20, 15.5]], horn, on);
+      a.poly([[33, 18], [35.5, 7], [28, 15.5]], horn, on);
+      a.poly([[9, 30], [4, 25], [6, 31], [3, 33], [9, 35]], dark(c, 0.25), on);
+      a.poly([[39, 30], [44, 25], [42, 31], [45, 33], [39, 35]], dark(c, 0.25), on);
+      a.set(22, 31, dark(c, 0.45)).set(25, 31, dark(c, 0.45)); // nostrils
+      a.ellipse(24, 40, 7, 2.5, light(c, 0.45), on); // belly scales
+    },
+  },
+  unicorn: {
+    back(a, c) {
+      a.poly([[12, 23], [13, 10], [20, 17]], c);
+      a.poly([[36, 23], [35, 10], [28, 17]], c);
+    },
+    details(a, c) {
+      a.poly([[14, 20], [14.5, 13], [18.5, 17]], inner(c));
+      a.poly([[34, 20], [33.5, 13], [29.5, 17]], inner(c));
+    },
+    over(a) {
+      // Golden horn and a little rainbow mane.
+      a.poly([[21.5, 17], [24, 1], [26.5, 17]], palette.lemon);
+      for (let y = 4; y < 17; y += 3) a.rect(21, y, 6, 1, dark(palette.lemon, 0.2), onlyOn(palette.lemon));
+      a.circle(17, 16, 3.2, palette.pink);
+      a.circle(13.5, 19, 3, palette.lavender);
+      a.circle(11.5, 23.5, 2.6, palette.sky);
+    },
+  },
+  penguin: {
+    details(a, c) {
+      // White face, heart-shaped like a penguin's.
+      const on = onlyOn(c, dark(c), light(c, 0.6));
+      const face = c === 0xfaf6f0 ? light(palette.sky, 0.6) : white;
+      a.ellipse(18.5, 31, 7, 8.5, face, on);
+      a.ellipse(29.5, 31, 7, 8.5, face, on);
+      a.rect(12, 14, 3, 1, light(c, 0.35), on);
+    },
+    mouth(a) {
+      a.grid(21, 32, ["kkkkkk", "kbbbbk", ".kbbk.", "..kk.."], { k: ink, b: beak });
+    },
+  },
+  owl: {
+    back(a, c) {
+      // Feather tufts pointing out to the sides.
+      a.poly([[10, 23], [4, 11], [18, 17]], c);
+      a.poly([[38, 23], [44, 11], [30, 17]], c);
+    },
+    details(a, c) {
+      const on = onlyOn(c, dark(c), light(c, 0.6));
+      a.poly([[10, 20], [6.5, 13], [15, 17]], dark(c, 0.25), on);
+      a.poly([[38, 20], [41.5, 13], [33, 17]], dark(c, 0.25), on);
+      // Big pale eye discs with a feathery brow between them.
+      a.circle(18, 28.5, 6.2, light(c, 0.7), on);
+      a.circle(30, 28.5, 6.2, light(c, 0.7), on);
+      a.line(12, 21, 23, 25, dark(c, 0.3)).line(36, 21, 25, 25, dark(c, 0.3));
+      for (const [x, y] of [[19, 39], [24, 40], [29, 39]]) a.grid(x - 1, y, ["k.k", ".k."], { k: dark(c, 0.25) }); // chest feathers
+    },
+    mouth(a) {
+      a.grid(22, 33, ["kkkk", "kbbk", ".kk."], { k: ink, b: beak });
+    },
+  },
 };
 
 // --- Face parts
@@ -290,6 +371,23 @@ function drawPattern(a: PixelArt, pattern: Pattern, c: number) {
     case "patch":
       a.ellipse(30.5, 28.5, 5, 4.5, dark(c, 0.2), on);
       break;
+    // --- Hatch-only patterns
+    case "rainbow": {
+      // A rainbow arching over the top of the head.
+      const top: Mask = (x, y, cur) => y < 23 && on(x, y, cur);
+      [palette.pink, palette.lemon, palette.mint, palette.sky].forEach((col, i) => a.ring(24, 31, 14 - i * 1.6, 1.6, col, top));
+      break;
+    }
+    case "stars":
+      for (const [x, y] of [[14, 20], [33, 19], [12, 37], [35, 38], [24, 18], [21, 41]]) {
+        a.grid(x - 1, y - 1, [".w.", "wyw", ".w."], { w: white, y: palette.lemon });
+      }
+      break;
+    case "hearts":
+      for (const [x, y] of [[13, 20], [32, 19], [12, 37], [34, 38], [23, 40]]) {
+        a.grid(x - 1, y - 1, ["p.p", "ppp", ".p."], { p: palette.pinkDark });
+      }
+      break;
   }
 }
 
@@ -338,6 +436,43 @@ function drawAccessory(acc: Accessory): PixelArt | null {
       a.outline();
       for (let y = 6; y < 17; y += 4) a.rect(14, y, 20, 2, palette.lemon, onlyOn(palette.lavender));
       return a;
+    // --- Hatch-only accessories
+    case "halo":
+      for (let y = 2; y <= 10; y++)
+        for (let x = 14; x <= 34; x++) {
+          const outer = ((x + 0.5 - 24) / 9.5) ** 2 + ((y + 0.5 - 6.5) / 3) ** 2 <= 1;
+          const hole = ((x + 0.5 - 24) / 6.5) ** 2 + ((y + 0.5 - 6.5) / 1.4) ** 2 <= 1;
+          if (outer && !hole) a.set(x, y, palette.lemon);
+        }
+      a.outline();
+      a.rect(17, 5, 3, 1, white, onlyOn(palette.lemon));
+      return a;
+    case "wings":
+      // Feathered wings peeking out behind the head (drawn behind, see BEHIND).
+      for (const side of [-1, 1]) {
+        const X = (x: number) => 24 + side * (x - 24);
+        a.poly([[X(12), 22], [X(1), 14], [X(0), 22], [X(2), 30], [X(12), 34]].map(([x, y]) => [x, y] as [number, number]), white);
+        a.circle(X(3), 31, 2.2, white).circle(X(7), 33, 2.2, white);
+      }
+      a.outline();
+      for (const side of [-1, 1]) {
+        const X = (x: number) => 24 + side * (x - 24);
+        a.line(X(3), 20, X(9), 24, light(palette.sky, 0.4), onlyOn(white));
+        a.line(X(3), 25, X(9), 28, light(palette.sky, 0.4), onlyOn(white));
+      }
+      return a;
+    case "star": {
+      const pts: [number, number][] = [];
+      for (let i = 0; i < 10; i++) {
+        const ang = (i / 10) * Math.PI * 2 - Math.PI / 2;
+        const r = i % 2 ? 2.4 : 5.6;
+        pts.push([35 + Math.cos(ang) * r, 14 + Math.sin(ang) * r]);
+      }
+      a.poly(pts, palette.lemon);
+      a.outline();
+      a.set(34, 12, white);
+      return a;
+    }
     case "glasses":
       a.ring(18, 28.5, 4.6, 1.2, ink);
       a.ring(30, 28.5, 4.6, 1.2, ink);
@@ -347,6 +482,8 @@ function drawAccessory(acc: Accessory): PixelArt | null {
       return a;
   }
 }
+
+const BEHIND = new Set<Accessory>(["halo", "wings"]);
 
 function drawShine(a: PixelArt) {
   const star = ["..w..", "..y..", "wyyyw", "..y..", "..w.."];
@@ -409,7 +546,8 @@ export function drawCritter(look: CritterLook, expression: Expression = "normal"
   else drawMouth(a, mouth);
 
   const acc = drawAccessory(look.accessory);
-  if (acc) a.stamp(acc);
+  // Halos and wings go behind the head and ears: only onto empty pixels.
+  if (acc) a.stamp(acc, 0, 0, BEHIND.has(look.accessory) ? (_x, _y, cur) => cur === EMPTY : undefined);
   if (look.shiny) drawShine(a);
   return a;
 }
@@ -429,6 +567,45 @@ export function randomLook(): CritterLook {
     pattern: Math.random() < 0.4 ? pick(PATTERNS.slice(1)) : "none",
     shiny: Math.random() < 0.08,
   };
+}
+
+/** Is this a trait only hatching can give? */
+export function isHatchOnly(key: keyof CritterLook, value: unknown): boolean {
+  const lists: Partial<Record<keyof CritterLook, readonly unknown[]>> = {
+    species: HATCH_SPECIES,
+    color: HATCH_COLORS,
+    pattern: HATCH_PATTERNS,
+    accessory: HATCH_ACCESSORIES,
+  };
+  return !!lists[key]?.includes(value);
+}
+
+/** Does the look have anything only hatching gives (shiny included)? */
+export const hasHatchOnly = (look: CritterLook): boolean =>
+  !!look.shiny || (["species", "color", "pattern", "accessory"] as const).some((k) => isHatchOnly(k, look[k]));
+
+/** Chance an egg is special (golden or starry), with a hatch-only species inside. */
+export const SPECIAL_EGG_CHANCE = 0.05;
+/** Chance any other egg hatches with one hatch-only colour, pattern or accessory. */
+export const HATCH_EXTRA_CHANCE = 0.25;
+
+/** One hatch-only colour, pattern or accessory. */
+function addHatchExtra(look: CritterLook) {
+  const kind = pick(["color", "pattern", "accessory"] as const);
+  if (kind === "color") look.color = pick(HATCH_COLORS);
+  else if (kind === "pattern") look.pattern = pick(HATCH_PATTERNS);
+  else look.accessory = pick(HATCH_ACCESSORIES);
+}
+
+/** What's inside an egg: a random look, sometimes with hatch-only traits; `special` eggs hold a rare species. */
+export function hatchLook(): { look: CritterLook; special: boolean } {
+  const look = randomLook();
+  const special = Math.random() < SPECIAL_EGG_CHANCE;
+  if (special) {
+    look.species = pick(HATCH_SPECIES);
+    if (Math.random() < 0.5) addHatchExtra(look);
+  } else if (Math.random() < HATCH_EXTRA_CHANCE) addHatchExtra(look);
+  return { look, special };
 }
 
 const syllables1 = ["Mo", "Pi", "Lu", "Bi", "Ku", "Ni", "To", "Mi", "Fi", "Po", "Su", "Ki", "Lo", "Bu", "Ti", "Ma"];

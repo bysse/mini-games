@@ -20,6 +20,10 @@ const speciesBase: Record<Species, number> = {
   frog: 523,
   pig: 494,
   bear: 415,
+  owl: 554,
+  unicorn: 698,
+  penguin: 622,
+  dragon: 392,
 };
 
 const speciesWave: Record<Species, OscillatorType> = {
@@ -33,6 +37,10 @@ const speciesWave: Record<Species, OscillatorType> = {
   frog: "sine",
   pig: "square",
   bear: "sine",
+  owl: "sine",
+  unicorn: "triangle",
+  penguin: "square",
+  dragon: "square",
 };
 
 /** Pentatonic steps in semitones, so every tune sounds friendly. */

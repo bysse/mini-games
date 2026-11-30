@@ -9,6 +9,7 @@ import { critterParam } from "@shared/nav";
 import {
   ACCESSORIES,
   COLORS,
+  isHatchOnly,
   EYES,
   MOUTHS,
   PATTERNS,
@@ -72,20 +73,30 @@ const cat = <K extends keyof CritterLook>(id: keyof typeof tabIcons, key: K, opt
 
 const apply = (look: CritterLook, c: Category, value: unknown): CritterLook => ({ ...look, [c.key]: value });
 
-const categories: Category[] = [
-  cat("species", "species", SPECIES),
-  cat("color", "color", COLORS),
-  cat("eyes", "eyes", EYES),
-  cat("mouth", "mouth", MOUTHS),
-  cat("cheeks", "cheeks", [true, false]),
-  cat("accessory", "accessory", ACCESSORIES),
-  cat("pattern", "pattern", PATTERNS),
-];
-
 // --- State
 
 // Opened for an existing critter (e.g. from the Doll House mirror): edit it in place.
 const editing = getCollection().find((c) => c.id === critterParam()) ?? null;
+
+/**
+ * Face Maker offers only the everyday options. Hatch-only traits (rare species,
+ * colours, patterns, accessories) stay special: a hatched critter being edited
+ * keeps its own as an extra choice, so it can switch away and back.
+ */
+const own = <K extends "species" | "color" | "accessory" | "pattern">(key: K, options: readonly CritterLook[K][]): readonly CritterLook[K][] => {
+  const v = editing?.look[key];
+  return v !== undefined && isHatchOnly(key, v) && !options.includes(v) ? [...options, v] : options;
+};
+
+const categories: Category[] = [
+  cat("species", "species", own("species", SPECIES)),
+  cat("color", "color", own("color", COLORS)),
+  cat("eyes", "eyes", EYES),
+  cat("mouth", "mouth", MOUTHS),
+  cat("cheeks", "cheeks", [true, false]),
+  cat("accessory", "accessory", own("accessory", ACCESSORIES)),
+  cat("pattern", "pattern", own("pattern", PATTERNS)),
+];
 let look: CritterLook = editing ? { ...editing.look } : { ...randomLook(), shiny: false };
 let name = editing?.name ?? randomName();
 let current: Category = categories[0];

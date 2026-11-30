@@ -4,7 +4,7 @@ import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
 import { addCritter, getCollection, type OwnedCritter } from "@shared/collection";
 import { houseFullCard, isHouseFull } from "@shared/vacation";
-import { randomLook, randomName, type CritterLook } from "@shared/critter";
+import { hasHatchOnly, hatchLook, randomName, type CritterLook } from "@shared/critter";
 import { CritterSprite, critterTexture } from "@shared/critter-sprite";
 import { draggable } from "@shared/drag";
 import { strings } from "@shared/i18n";
@@ -33,7 +33,8 @@ const text = strings({
     pick: "PICK AN EGG!",
     warm: "TAP AND RUB TO KEEP IT WARM",
     hello: (name: string) => `HI, I'M ${name}!`,
-    rare: "SUPER RARE!",
+    rare: "RARE!",
+    superRare: "SUPER RARE!",
     more: "MORE EGGS",
     album: "ALBUM",
     back: "BACK",
@@ -45,7 +46,8 @@ const text = strings({
     pick: "VÄLJ ETT ÄGG!",
     warm: "PUTSA OCH KLAPPA SÅ DET BLIR VARMT",
     hello: (name: string) => `HEJ, JAG HETER ${name}!`,
-    rare: "SUPERSÄLLSYNT!",
+    rare: "SÄLLSYNT!",
+    superRare: "SUPERSÄLLSYNT!",
     more: "FLER ÄGG",
     album: "ALBUM",
     back: "TILLBAKA",
@@ -102,8 +104,9 @@ class EggView extends Container {
 
   constructor(px: number) {
     super();
-    this.look = randomLook();
-    this.spec = eggFor(this.look.color);
+    const inside = hatchLook();
+    this.look = inside.look;
+    this.spec = eggFor(this.look.color, inside.special);
     this.textures = [0, 1, 2, 3].map((s) => artTexture(drawEgg(this.spec, s)));
     const back = new Sprite(nestBackTex);
     back.anchor.set(0.5);
@@ -208,6 +211,8 @@ function showPick() {
     updaters.add((dt) => {
       e.update(dt);
       if (Math.random() < dt * 0.35) e.wobble(0.12);
+      // Special eggs glint now and then.
+      if (e.spec.special && !e.destroyed && Math.random() < dt * 1.2) burst(e.x + rand(-60, 60), e.y - rand(60, 190), [palette.lemon, palette.paper], 3, 30);
     });
     return e;
   });
@@ -361,17 +366,19 @@ async function hatch(e: EggView) {
 
   setTimeout(() => {
     if (state !== "hatched") return;
-    showHatchedUi(c, look);
+    showHatchedUi(c, look, !!e.spec.special);
   }, 700);
 }
 
-function showHatchedUi(c: CritterSprite, look: CritterLook) {
+function showHatchedUi(c: CritterSprite, look: CritterLook, special = false) {
   chirp(look, hatchedName, { happy: true });
   const name = label(text.hello(hatchedName), { fontSize: 52 });
   name.position.set(512, 90);
   overlay.addChild(name);
-  if (look.shiny) {
-    const rare = label(text.rare, { fontSize: 40, fill: palette.pinkDark });
+  // Hatch-only things get a cheer: super rare for special eggs and shiny ones.
+  const superRare = special || !!look.shiny;
+  if (superRare || hasHatchOnly(look)) {
+    const rare = label(superRare ? text.superRare : text.rare, { fontSize: 40, fill: palette.pinkDark });
     rare.position.set(512, 150);
     overlay.addChild(rare);
     sparkleLoop(c);
