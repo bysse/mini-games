@@ -14,6 +14,7 @@
  *   seasons    sky, grass, weather, day/night and seasonal decorations
  *   yard       ball games for critters out on the lawn
  *   visitors   a bird, a mouse or a butterfly drops by
+ *   props      curtains, fridge snacks and bath bubbles to tap
  */
 import "@shared/base.css";
 import { Container, Sprite, Ticker } from "pixi.js";
@@ -25,7 +26,7 @@ import { roomDesign, THOUGHT_CENTER } from "./art";
 import { app, critters, state, text, ui, world } from "./scene";
 import { ball, bed, cake, drawLighting, fridge, gate, nestEgg, patch, radio, slide, sofa, stove, table, tickEgg, toyBox, tubBack, vanity } from "./furniture";
 import { nestPortal, tickPortal } from "./portals";
-import { updateZoomUi } from "./zoom";
+import { updateZoomUi, zoomTo } from "./zoom";
 import { makeWish, thoughtTex, tickWish, wish } from "./wishes";
 import type { WishKind } from "./wishes";
 import { addCritterToHouse, places, savePlaces, startStroll, tickCritters, tickRadio, tickDance, tickFriends, tickWander, validPlace } from "./critters";
@@ -34,6 +35,7 @@ import { mailUp, mailbox, postcardLayer, tickMail } from "./mail";
 import { drawGround, tickSeason } from "./seasons";
 import { tickYard, yardBusy } from "./yard";
 import { tickVisitors, visit, type VisitorKind } from "./visitors";
+import { bubbles, curtains, fridgeIsOpen, snacks, spawnBubble, tickProps } from "./props";
 
 // --- Start
 
@@ -70,6 +72,7 @@ app.ticker.add((ticker: Ticker) => {
   tickPortal(dt);
   tickDance(dt);
   tickRadio(dt);
+  tickProps(dt);
 });
 
 // Positions on screen for automated browser tests (dev server only).
@@ -122,6 +125,14 @@ if (import.meta.env.DEV) {
     get vase() {
       return [...vaseFlowers];
     },
+    curtains: () => curtains.map((c) => ({ room: c.room, closed: c.closed, ...screen(c.sprite.x + (c.sprite.width / 2), c.sprite.y + c.sprite.height / 2) })),
+    get fridgeOpen() {
+      return fridgeIsOpen();
+    },
+    snacks: () => snacks.map((s) => ({ kind: s.kind, eaten: s.eaten, visible: s.sprite.visible && s.sprite.parent?.visible === true, ...screen(s.sprite.x, s.sprite.y - 3 * s.sprite.scale.y) })),
+    bubbles: () => bubbles.map((b) => screen(b.sprite.x, b.sprite.y)),
+    bubble: () => (spawnBubble(), bubbles.length),
+    zoomTo: (room: number | null) => zoomTo(room, false),
     get wishing() {
       if (!wish) return null;
       const b = wish.bubble;

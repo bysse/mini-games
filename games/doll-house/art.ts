@@ -48,6 +48,46 @@ export const standY = (i: number) => {
   return HOUSE_Y + (r.y + r.h - 4) * A;
 };
 
+/** House windows: pane rectangle in house pixels, curtain colour and the room it's in. */
+export const WINDOWS = [
+  { x: 22, y: 50, w: 16, h: 14, color: palette.lavender, room: 0 }, // bedroom
+  { x: 64, y: 108, w: 14, h: 12, color: palette.peach, room: 2 }, // living room
+  { x: 160, y: 108, w: 14, h: 12, color: palette.mint, room: 3 }, // kitchen
+  { x: 40, y: 166, w: 14, h: 12, color: palette.pink, room: 4 }, // playroom
+  { x: 168, y: 166, w: 12, h: 12, color: palette.mint, room: 5 }, // bathroom
+];
+
+/** Each curtain's width when drawn closed (the two meet in the middle). */
+export const curtainClosed = (w: number) => Math.ceil((w + 6) / 2);
+
+/**
+ * Curtains and rod for a window with a w×h pane, at house pixel size. The art's
+ * (0, 0) is 4 px left of and above the pane. `panel` is each curtain's width:
+ * 3 when open (bunched at the sides), curtainClosed(w) when closed.
+ */
+export function drawCurtains(w: number, h: number, color: number, panel: number): PixelArt {
+  const W = w + 8;
+  const H = h + 7;
+  const a = new PixelArt(W, H, 1);
+  const fold = dark(color, 0.12);
+  const hem = dark(color, 0.22);
+  const drawPanel = (x0: number, inner: number) => {
+    a.rect(x0, 1, panel, H - 1, color);
+    // Soft folds every other pixel, a light edge on the inside and a hem.
+    for (let i = 1; i < panel; i += 2) a.rect(x0 + i, 2, 1, H - 4, fold);
+    a.rect(inner, 2, 1, H - 4, light(color, 0.35));
+    a.rect(x0, H - 2, panel, 1, hem);
+    // A tie-back while bunched open.
+    if (panel <= 4) a.rect(x0, Math.floor(H * 0.55), panel, 1, palette.lemon);
+  };
+  drawPanel(1, panel);
+  drawPanel(W - 1 - panel, W - 1 - panel);
+  a.rect(0, 0, W, 2, dark(color, 0.3));
+  a.rect(0, 0, 1, 2, palette.lemon).rect(W - 1, 0, 1, 2, palette.lemon); // rod ends
+  a.outline();
+  return a;
+}
+
 type Paper = { base: number; accent: number; kind: "stripes" | "dots" | "diamonds" | "kitchen" | "stars" | "tiles" };
 
 export function drawHouse(): PixelArt {
@@ -117,19 +157,13 @@ export function drawHouse(): PixelArt {
   });
 
   // Windows with transparent panes so the day/night sky shows through.
-  const windowAt = (x: number, y: number, w: number, h: number, curtain: number) => {
+  // Their curtains are separate sprites (drawCurtains) so they can open and close.
+  for (const { x, y, w, h } of WINDOWS) {
     a.rect(x - 2, y - 2, w + 4, h + 4, ink);
     a.rect(x - 1, y - 1, w + 2, h + 2, white);
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) a.clear(x + i, y + j);
     a.rect(x + Math.floor(w / 2), y, 1, h, white).rect(x, y + Math.floor(h / 2), w, 1, white);
-    a.rect(x - 3, y - 3, 3, h + 6, curtain).rect(x + w, y - 3, 3, h + 6, curtain);
-    a.rect(x - 4, y - 4, w + 8, 2, dark(curtain, 0.2));
-  };
-  windowAt(22, 50, 16, 14, palette.lavender); // bedroom
-  windowAt(64, 108, 14, 12, palette.peach); // living room
-  windowAt(160, 108, 14, 12, palette.mint); // kitchen
-  windowAt(40, 166, 14, 12, palette.pink); // playroom
-  windowAt(168, 166, 12, 12, palette.mint); // bathroom
+  }
 
   // Rug in the living room.
   a.ellipse(52, 149, 24, 2.4, palette.lavender);
@@ -334,6 +368,14 @@ export function drawHouseIcon(): PixelArt {
 
 // --- Kitchen
 
+/** Where snacks sit in the open fridge: centre x and bottom y in fridge art pixels. */
+export const FRIDGE_SHELVES: [number, number][] = [
+  [6.5, 22],
+  [15.5, 22],
+  [6.5, 30],
+  [15.5, 30],
+];
+
 export function drawFridge(open = false): PixelArt {
   const a = new PixelArt(22, 38, 1);
   const c = 0xf4f7ff;
@@ -343,14 +385,11 @@ export function drawFridge(open = false): PixelArt {
   a.rect(17, 5, 2, 5, palette.sky).rect(17, 17, 2, 7, palette.sky);
   a.rect(4, 2, 1, 9, 0xffffff);
   if (open) {
-    // Door swung open: shelves with treats.
+    // Door swung open: shelves (the snacks on them are sprites, see props.ts) and a veggie drawer.
     a.rect(2, 14, 18, 23, light(palette.sky, 0.6));
+    a.rect(2, 14, 18, 1, light(palette.sky, 0.85));
     a.rect(2, 22, 18, 1, dark(palette.sky, 0.2)).rect(2, 30, 18, 1, dark(palette.sky, 0.2));
-    a.circle(6, 19.5, 2.2, 0xff5a72).set(6, 17, palette.mint);
-    a.rect(11, 17, 6, 5, palette.lemon).rect(11, 17, 6, 1, dark(palette.lemon, 0.2));
-    a.rect(5, 25, 4, 5, 0xffffff).rect(5, 25, 4, 1, palette.sky);
-    a.circle(14, 27.5, 2.5, palette.pink).set(14, 25, 0xffffff);
-    a.rect(6, 33, 10, 3, palette.peach);
+    a.rect(4, 32, 14, 4, palette.mint).rect(4, 32, 14, 1, dark(palette.mint, 0.2)).rect(9, 34, 4, 1, dark(palette.mint, 0.3));
   } else {
     a.grid(8, 24, ["k...k", ".....", ".kkk."], { k: ink });
     a.ellipse(5, 28, 1.6, 1, palette.blush).ellipse(16, 28, 1.6, 1, palette.blush);
@@ -799,5 +838,48 @@ export function drawHouseTubFront(): PixelArt {
   foam.outline(0x9fcdee);
   for (const [x, y, r] of blobs) if (r >= 2) foam.set(Math.round(x - r / 2), Math.round(y - r / 2), white);
   a.stamp(foam);
+  return a;
+}
+
+// --- Snacks from the fridge (7×7) and bath bubbles
+
+export type SnackKind = "apple" | "cheese" | "milk" | "berry";
+export const SNACKS: SnackKind[] = ["apple", "cheese", "milk", "berry"];
+
+export function drawSnack(kind: SnackKind): PixelArt {
+  const a = new PixelArt(7, 7, 1);
+  if (kind === "apple") {
+    a.circle(3.5, 4, 3, 0xff5a72);
+    a.rect(3, 0, 1, 2, dark(wood, 0.4)).rect(4, 0, 2, 1, palette.mint);
+    a.outline();
+    a.rect(1, 3, 1, 2, light(0xff5a72, 0.5));
+  } else if (kind === "cheese") {
+    a.poly([[0, 7], [0, 3], [7, 1], [7, 7]], palette.lemon);
+    a.outline();
+    a.circle(2, 5, 0.8, dark(palette.lemon, 0.2)).set(5, 3, dark(palette.lemon, 0.2)).set(4, 5, dark(palette.lemon, 0.2));
+  } else if (kind === "milk") {
+    a.rect(1, 2, 5, 5, white).poly([[1, 2], [3.5, 0], [6, 2]], white);
+    a.outline();
+    a.rect(1, 2, 5, 1, palette.sky).rect(2, 4, 3, 2, light(palette.sky, 0.2));
+  } else {
+    a.poly([[0, 1.5], [7, 1.5], [3.5, 7.5]], palette.pink);
+    a.rect(1, 0, 5, 2, palette.mint);
+    a.outline();
+    a.set(2, 3, white).set(4, 3, white).set(3, 5, white);
+  }
+  return a;
+}
+
+/** A soapy bubble, size×size, for the bath. */
+export function drawBathBubble(size: number): PixelArt {
+  const a = new PixelArt(size, size, 1);
+  const rim = light(palette.sky, 0.5);
+  const c = size / 2;
+  a.circle(c, c, c, rim);
+  a.outline(dark(palette.sky, 0.3));
+  a.circle(c, c, c - 1.2, light(palette.sky, 0.82), onlyOn(rim));
+  const s = Math.max(1, Math.floor(size * 0.25));
+  a.rect(s, s + 1, 1, 2, white).rect(s + 1, s, 2, 1, white);
+  a.set(size - 3, size - 3, white);
   return a;
 }
