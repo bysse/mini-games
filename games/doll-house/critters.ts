@@ -385,8 +385,8 @@ export function drop(c: Critter, p: XY) {
 export function tapCritter(c: Critter) {
   hidePortal();
   if (c.sleeping) {
-    c.sleeping = false;
-    drop(c, { x: c.sprite.x, y: S[0] });
+    // Hop down beside the bed: dropping it straight below would land in the bed again.
+    drop(c, c.place.spot === "bed" ? { x: bed.x + bed.width / 2 + 30, y: S[0] } : { x: c.sprite.x, y: S[0] });
     return;
   }
   c.sprite.react("happy", 700);
