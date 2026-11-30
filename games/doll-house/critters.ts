@@ -2,8 +2,9 @@ import { Point, Rectangle, Sprite } from "pixi.js";
 import type { OwnedCritter } from "@shared/collection";
 import { CritterSprite } from "@shared/critter-sprite";
 import { draggable } from "@shared/drag";
-import { floatHearts, sparkleBurst } from "@shared/effects";
+import { floatHearts, partyColors, sparkleBurst } from "@shared/effects";
 import { rand } from "@shared/random";
+import { isBirthday } from "@shared/season";
 import { playMusic, stopMusic, musicMood } from "@shared/music";
 import { tone } from "@shared/sound";
 import { chirp } from "@shared/voice";
@@ -507,9 +508,33 @@ export function tickDance(dt: number) {
   floatSprite(noteTex, radio.x + rand(-10, 16), radio.y - 32 * F, F);
 }
 
+/** Critters whose birthday it is (the day they hatched or were made) celebrate: sparkles, hearts and a happy chirp. */
+export function celebrateBirthdays() {
+  const today = new Date();
+  critters
+    .filter((c) => isBirthday(c.owned.born, today))
+    .forEach((c, i) => {
+      const s = c.sprite;
+      sparkleBurst(fx, s.x, s.y - 10 * C, { count: 8, dist: 60, colors: partyColors, scale: 2.2 });
+      floatHearts(fx, s.x, s.y - 24 * C, { count: 3, spread: 18, scale: 1.6 });
+      if (c.sleeping || dragging(c)) return;
+      setTimeout(() => {
+        if (s.destroyed || c.sleeping) return;
+        s.react("happy", 900);
+        void s.hop(24);
+        chirp(c.owned.look, c.owned.name, { happy: true });
+      }, i * 700);
+    });
+}
+
+let birthdayTimer = 2;
 export let zTimer = 0;
-/** Critters breathe and blink; sleepers float z's; freshly pampered ones sparkle for a day. */
+/** Critters breathe and blink; sleepers float z's; freshly pampered ones sparkle for a day; birthdays are celebrated now and then. */
 export function tickCritters(dt: number) {
+  if ((birthdayTimer -= dt) <= 0) {
+    birthdayTimer = rand(40, 70);
+    celebrateBirthdays();
+  }
   const now = Date.now();
   for (const c of critters) {
     c.sprite.update(dt);
