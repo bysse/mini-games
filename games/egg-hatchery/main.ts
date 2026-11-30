@@ -18,7 +18,9 @@ import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { button, IconButton, label, panel } from "@shared/ui";
 import {
+  CLOCK_FRAMES,
   drawArrow,
+  drawClock,
   drawEgg,
   drawNestBack,
   drawNestFront,
@@ -26,6 +28,7 @@ import {
   shellHalves,
   type EggSpec,
 } from "./art";
+import { eggsReady, noteHatch, recentHatches, restProgress } from "./limit";
 
 const text = strings({
   en: {
@@ -91,6 +94,7 @@ const nestBackTex = artTexture(drawNestBack());
 const nestFrontTex = artTexture(drawNestFront());
 const heartFull = heartTexture(palette.pink);
 const heartEmpty = heartTexture(0xffffff);
+const clockTex = Array.from({ length: CLOCK_FRAMES + 1 }, (_, i) => artTexture(drawClock(i / CLOCK_FRAMES)));
 
 // --- An egg sitting in a nest. Container origin = egg bottom centre, units = art pixels.
 class EggView extends Container {
@@ -141,6 +145,7 @@ class EggView extends Container {
 type State = "pick" | "warm" | "hatched" | "album";
 let state: State = "pick";
 let eggs: EggView[] = [];
+let resting: Container[] = [];
 let chosen: EggView | null = null;
 let warmth = 0;
 let hatchedName = "";
@@ -172,6 +177,7 @@ function clearScene() {
   glow.clear();
   updaters.clear();
   eggs = [];
+  resting = [];
   chosen = null;
 }
 
@@ -195,27 +201,87 @@ function showPick() {
     overlay.addChild(card);
     return;
   }
-  eggs = [212, 512, 812].map((x, i) => {
-    const e = new EggView(5);
-    e.position.set(x, 540);
-    e.eventMode = "static";
-    e.cursor = "pointer";
-    e.on("pointertap", () => choose(e));
-    e.scale.set(0);
-    scene.addChild(e);
-    setTimeout(() => {
-      if (e.destroyed) return;
-      void tween(300, (t) => e.scale.set(5 * t), ease.outBack, e);
-      tone({ freq: 400 + i * 120, duration: 0.08, type: "square", volume: 0.05 });
-    }, i * 120);
-    updaters.add((dt) => {
-      e.update(dt);
-      if (Math.random() < dt * 0.35) e.wobble(0.12);
-      // Special eggs glint now and then.
-      if (e.spec.special && !e.destroyed && Math.random() < dt * 1.2) burst(e.x + rand(-60, 60), e.y - rand(60, 190), [palette.lemon, palette.paper], 3, 30);
-    });
-    return e;
+  // Each hatch empties a nest for a while; it fills again by itself.
+  const ready = eggsReady();
+  const emptied = recentHatches();
+  if (ready === 0) hint.text = "";
+  SLOTS.forEach((x, i) => {
+    if (i < ready) eggs.push(addEgg(x, i));
+    else addRestingNest(x, emptied[i - ready]);
   });
+}
+
+const SLOTS = [212, 512, 812];
+const NEST_Y = 540;
+
+/** A new egg popping up in its nest at `x`; the `order`th egg of a row pops a little later, with a higher note. */
+function addEgg(x: number, order: number): EggView {
+  const e = new EggView(5);
+  e.position.set(x, NEST_Y);
+  e.eventMode = "static";
+  e.cursor = "pointer";
+  e.on("pointertap", () => choose(e));
+  e.scale.set(0);
+  scene.addChild(e);
+  setTimeout(() => {
+    if (e.destroyed) return;
+    void tween(300, (t) => e.scale.set(5 * t), ease.outBack, e);
+    tone({ freq: 400 + order * 120, duration: 0.08, type: "square", volume: 0.05 });
+  }, order * 120);
+  updaters.add((dt) => {
+    e.update(dt);
+    if (Math.random() < dt * 0.35) e.wobble(0.12);
+    // Special eggs glint now and then.
+    if (e.spec.special && !e.destroyed && Math.random() < dt * 1.2) burst(e.x + rand(-60, 60), e.y - rand(60, 190), [palette.lemon, palette.paper], 3, 30);
+  });
+  return e;
+}
+
+/** An empty nest resting since `since`, with a little clock that fills up; then an egg pops in. */
+function addRestingNest(x: number, since: number) {
+  const nest = new Container();
+  const back = new Sprite(nestBackTex);
+  back.anchor.set(0.5);
+  back.y = -2;
+  const front = new Sprite(nestFrontTex);
+  front.anchor.set(0.5);
+  front.y = -1;
+  const clock = new Sprite(clockTex[0]);
+  clock.anchor.set(0.5);
+  clock.y = -26;
+  nest.addChild(back, front, clock);
+  nest.scale.set(5);
+  nest.position.set(x, NEST_Y);
+  nest.eventMode = "static";
+  nest.cursor = "pointer";
+  nest.hitArea = new Rectangle(-30, -42, 60, 52);
+  let wiggle = 0;
+  nest.on("pointertap", () => {
+    if (state !== "pick") return;
+    wiggle = 1;
+    tone({ freq: 520, slideTo: 620, duration: 0.07, type: "triangle", volume: 0.05 });
+  });
+  scene.addChild(nest);
+  resting.push(nest);
+  let t = 0;
+  const tick = (dt: number) => {
+    if (nest.destroyed) return void updaters.delete(tick);
+    t += dt;
+    wiggle = Math.max(0, wiggle - dt * 2.5);
+    clock.rotation = Math.sin(t * 20) * 0.25 * wiggle;
+    clock.y = -26 + Math.sin(t * 2.2) * 1.2;
+    const p = restProgress(since);
+    clock.texture = clockTex[Math.floor(p * CLOCK_FRAMES)];
+    if (p < 1 || state !== "pick") return;
+    // Rested: swap the empty nest for a fresh egg.
+    updaters.delete(tick);
+    resting = resting.filter((r) => r !== nest);
+    burst(x, NEST_Y - 130, [palette.mint, palette.lemon, palette.paper], 10, 90);
+    nest.destroy({ children: true });
+    eggs.push(addEgg(x, 0));
+    hint.text = text.pick;
+  };
+  updaters.add(tick);
 }
 
 function choose(e: EggView) {
@@ -230,6 +296,11 @@ function choose(e: EggView) {
     void tween(250, (t) => (other.alpha = 1 - t), ease.linear, other).then(() => other.destroy({ children: true }));
   }
   eggs = [e];
+  for (const r of resting) {
+    r.eventMode = "none";
+    void tween(250, (t) => (r.alpha = 1 - t), ease.linear, r).then(() => r.destroy({ children: true }));
+  }
+  resting = [];
   e.eventMode = "none";
   const sx = e.x;
   const sy = e.y;
@@ -363,6 +434,7 @@ async function hatch(e: EggView) {
   [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.14, type: "square", volume: 0.07 }), i * 100));
 
   addCritter({ name: hatchedName, look, source: "hatched" });
+  noteHatch();
 
   setTimeout(() => {
     if (state !== "hatched") return;

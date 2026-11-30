@@ -155,6 +155,36 @@ export function drawNestFront(): PixelArt {
   return front;
 }
 
+export const CLOCK_FRAMES = 24;
+
+/**
+ * A little clock above a resting nest, 24×24 (plus outline margin). The face
+ * fills clockwise with mint as `frac` (0–1) goes round, so it reads without words.
+ */
+export function drawClock(frac: number): PixelArt {
+  const a = new PixelArt(24, 24, 1);
+  const c = 12;
+  a.circle(c, c, 12, palette.paper);
+  const fill = palette.mint;
+  for (let y = 0; y < 24; y++) {
+    for (let x = 0; x < 24; x++) {
+      if (a.get(x, y) !== palette.paper) continue;
+      const dx = x + 0.5 - c;
+      const dy = y + 0.5 - c;
+      // Angle from twelve o'clock, clockwise, 0–1.
+      const t = (Math.atan2(dx, -dy) / (Math.PI * 2) + 1) % 1;
+      if (t < frac) a.set(x, y, fill);
+    }
+  }
+  a.ring(c, c, 12, 1.6, light(palette.lavender, 0.2));
+  // Hour ticks at 12, 3, 6 and 9.
+  for (const [x, y, w, h] of [[11, 2, 2, 2], [20, 11, 2, 2], [11, 20, 2, 2], [2, 11, 2, 2]]) a.rect(x, y, w, h, dark(palette.lavender, 0.2));
+  // Hands: a long one up, a short one right.
+  a.rect(11, 5, 2, 7, palette.ink);
+  a.rect(11, 11, 6, 2, palette.ink);
+  a.outline();
+  return a;
+}
 
 /** Big arrow for paging, 20×20, pointing right (flip for left). */
 export function drawArrow(): PixelArt {
