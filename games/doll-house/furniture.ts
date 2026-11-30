@@ -107,15 +107,21 @@ const onTopOf = (cx: number, hw: number, o: { l: number; r: number }) => {
 
 /**
  * Where in a room an item can go near x: inside the walls and not on top of
- * other furniture at its height (a little overlap is fine). Null if there's no
- * space close by.
+ * other furniture at its height (a little overlap is fine). Its home spot
+ * counts as inside the walls even if it stands closer to one (the plant does).
+ * Null if there's no space close by.
  */
 export function spotFor(it: Item, room: number, x: number): number | null {
   const r = roomDesign(room);
   const hw = halfW(it);
-  const lo = r.x + hw + 2;
-  const hi = r.x + r.w - hw - 2;
+  let lo = r.x + hw + 2;
+  let hi = r.x + r.w - hw - 2;
   if (lo > hi) return null;
+  if (it.home.room === room) {
+    const home = rx(room, it.home.fx);
+    lo = Math.min(lo, home);
+    hi = Math.max(hi, home);
+  }
   const low = it.mount === "floor";
   const others = items
     .filter((o) => o !== it && o.room === room && (o.mount === "floor") === low)
