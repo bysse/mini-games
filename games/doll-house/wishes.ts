@@ -6,11 +6,12 @@ import { chirp } from "@shared/voice";
 import { ease, tween } from "@shared/tween";
 import { drawPackIcon } from "../pack-and-go/art";
 import { tableCakeIcon } from "@shared/table-cake";
-import { wantsVacations } from "@shared/vacation";
+import { vacationCandidates, vacationWeight, wantsVacations } from "@shared/vacation";
 import { C, drawCake, drawThought, drawWishIcon, THOUGHT_CENTER } from "./art";
 import { boing, critters, dragging, fx, state, tex } from "./scene";
 import { bed, cake, radio, roomOf, slide, table, tubFront } from "./furniture";
 import { from, showPortal } from "./portals";
+import { showTripPicker } from "./trip";
 import { zoomTo } from "./zoom";
 import type { Critter } from "./critters";
 
@@ -38,7 +39,7 @@ export const wishTargets: Record<WishKind, { room: () => number; thing: () => Sp
   eat: { room: () => roomOf(table), thing: () => cake, icon: () => tex(tableCakeIcon(16, 14) ?? drawCake()) },
   slide: { room: () => 4, thing: () => slide, icon: () => tex(drawWishIcon("slide")) },
   dance: { room: () => roomOf(radio), thing: () => radio, icon: () => tex(drawWishIcon("dance")) },
-  // Only when the house is full: granted by packing the suitcase in Pack & Go.
+  // Only when the house is crowded: granted by packing the suitcase in Pack & Go.
   vacation: { room: () => -1, thing: () => bed, icon: () => tex(drawWishIcon("vacation")) },
 };
 export let wish: Wish | null = null;
@@ -47,12 +48,14 @@ export let wishTimer = 10; // seconds into a visit before the first wish: soon, 
 export function makeWish(forced?: { c?: Critter; kind?: WishKind }): boolean {
   endWish(false);
   const awake = critters.filter((c) => !c.sleeping && !dragging(c) && !c.walk && !c.idle);
-  const c = forced?.c ?? awake[Math.floor(Math.random() * awake.length)];
+  // A crowded house makes the oldest critters dream of a trip, so there's room
+  // for new friends; common ones more often than rare ones.
+  const going = new Set(wantsVacations() ? vacationCandidates().map((o) => o.id) : []);
+  const travellers = awake.filter((k) => going.has(k.owned.id));
+  const c = forced?.c ?? (travellers.length ? weightedPick(travellers, (k) => vacationWeight(k.owned.look)) : awake[Math.floor(Math.random() * awake.length)]);
   if (!c) return false;
   const kinds = (Object.keys(wishTargets) as WishKind[]).filter((k) => k !== "vacation" && !(k === "bath" && c.place.spot === "tub"));
-  // A crowded house makes every critter dream of a trip, so there's room for new friends.
-  const vacation = wantsVacations();
-  const kind = forced?.kind ?? (vacation ? "vacation" : kinds[Math.floor(Math.random() * kinds.length)]);
+  const kind = forced?.kind ?? (going.has(c.owned.id) ? "vacation" : kinds[Math.floor(Math.random() * kinds.length)]);
 
   const bubble = new Container();
   const cloud = new Sprite(thoughtTex);
@@ -80,8 +83,10 @@ export function makeWish(forced?: { c?: Critter; kind?: WishKind }): boolean {
  */
 export function showWishPlace(kind: WishKind) {
   if (kind === "vacation") {
-    // A suitcase button over the critter opens Pack & Go for it.
+    // Pick who else comes along, then off to Pack & Go. With nobody else
+    // allowed to go, a suitcase button over the critter goes straight there.
     const c = wish!.c;
+    if (showTripPicker(c)) return;
     showPortal(c.sprite.x, c.sprite.y - 30 * C, {
       icon: tex(drawPackIcon()),
       iconScale: 2.4,
@@ -99,6 +104,13 @@ export function showWishPlace(kind: WishKind) {
     sparkleBurst(fx, s.x, s.y - s.height * 0.6, { count: 6, dist: 40, scale: 2 });
   }, 450);
   tone({ freq: 523, slideTo: 784, duration: 0.12, type: "triangle", volume: 0.07 });
+}
+
+/** One item, each with a chance in proportion to its weight. */
+function weightedPick<T>(items: T[], weight: (t: T) => number): T {
+  let r = Math.random() * items.reduce((sum, t) => sum + weight(t), 0);
+  for (const t of items) if ((r -= weight(t)) < 0) return t;
+  return items[items.length - 1];
 }
 
 export function endWish(happy: boolean) {

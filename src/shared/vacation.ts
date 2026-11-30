@@ -1,11 +1,13 @@
 /**
  * The house holds at most MAX_CRITTERS critters. When it's full the Egg
  * Hatchery closes and Face Maker can't save new ones. Once there are more than
- * VACATION_FROM, critters in the Doll House wish for a vacation. A critter that goes on vacation leaves the
- * collection for good and sends a postcard, which the Doll House shows.
+ * VACATION_FROM, the oldest critters in the Doll House wish for a vacation
+ * (common ones more often than rare ones), and up to MAX_GROUP of them can go
+ * together. A critter that goes on vacation leaves the collection for good and
+ * sends a postcard, which the Doll House shows.
  */
 import { getCollection, removeCritter, type OwnedCritter } from "./collection";
-import type { CritterLook } from "./critter";
+import { type CritterLook, rarity } from "./critter";
 import { strings } from "./i18n";
 import { gameHref } from "./nav";
 import { load, save } from "./storage";
@@ -19,6 +21,29 @@ export const VACATION_FROM = 12;
 
 export const isHouseFull = (): boolean => getCollection().length >= MAX_CRITTERS;
 export const wantsVacations = (): boolean => getCollection().length > VACATION_FROM;
+
+/** Most critters that go on one trip together. */
+export const MAX_GROUP = 4;
+
+/**
+ * Who may go on vacation: with N critters over VACATION_FROM, the N + 2
+ * oldest, so the newest ones always stay. Oldest first; none while the house
+ * isn't crowded.
+ */
+export function vacationCandidates(list: OwnedCritter[] = getCollection()): OwnedCritter[] {
+  const over = list.length - VACATION_FROM;
+  if (over <= 0) return [];
+  return list
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => (a.c.born ?? 0) - (b.c.born ?? 0) || a.i - b.i)
+    .slice(0, over + 2)
+    .map((x) => x.c);
+}
+
+/** How likely a critter is to wish for a vacation: common ones 3× as often as rare ones, super-rare ones about a tenth as often as common. */
+export function vacationWeight(look: CritterLook): number {
+  return { common: 1, rare: 1 / 3, superRare: 1 / 10 }[rarity(look)];
+}
 
 export type Destination = "beach" | "snow" | "camping";
 
@@ -45,15 +70,20 @@ export function getPostcards(): Postcard[] {
 }
 
 /** The critter leaves the collection and a postcard from its trip arrives. */
-export function sendOnVacation(critter: OwnedCritter, dest: Destination): Postcard {
+export function sendOnVacation(critter: OwnedCritter, dest: Destination, sent = Date.now()): Postcard {
   removeCritter(critter.id);
-  const sent = Date.now();
   const card: Postcard = { name: critter.name, look: critter.look, dest, sent, arrives: sent + POST_DELAY_MS, opened: false };
   // Keep the newest dozen, but never drop mail that hasn't been opened yet.
   const all = [...getPostcards(), card];
   const keep = all.filter((p, i) => p.opened === false || i >= all.length - 12);
   save(POSTCARDS_KEY, keep);
   return card;
+}
+
+/** A group leaves together; each critter sends its own postcard (a moment apart, so each card is its own). */
+export function sendGroupOnVacation(group: OwnedCritter[], dest: Destination): Postcard[] {
+  const now = Date.now();
+  return group.map((c, i) => sendOnVacation(c, dest, now + i));
 }
 
 /** Cards that have been opened and live on the fridge. */

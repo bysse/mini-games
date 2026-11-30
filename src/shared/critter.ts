@@ -584,6 +584,16 @@ export function isHatchOnly(key: keyof CritterLook, value: unknown): boolean {
 export const hasHatchOnly = (look: CritterLook): boolean =>
   !!look.shiny || (["species", "color", "pattern", "accessory"] as const).some((k) => isHatchOnly(k, look[k]));
 
+/**
+ * How rare a look is: "superRare" for a hatch-only species or a shiny,
+ * "rare" for another hatch-only colour, pattern or accessory, else "common".
+ */
+export type Rarity = "common" | "rare" | "superRare";
+export function rarity(look: CritterLook): Rarity {
+  if (look.shiny || isHatchOnly("species", look.species)) return "superRare";
+  return hasHatchOnly(look) ? "rare" : "common";
+}
+
 /** Chance an egg is special (golden or starry), with a hatch-only species inside. */
 export const SPECIAL_EGG_CHANCE = 0.05;
 /** Chance any other egg hatches with one hatch-only colour, pattern or accessory. */

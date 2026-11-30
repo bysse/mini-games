@@ -30,6 +30,7 @@ import { ball, bathLamp, bed, bedLamp, cake, drawLighting, fridge, gate, items, 
 import { nestPortal, tickPortal } from "./portals";
 import { updateZoomUi, zoomTo } from "./zoom";
 import { makeWish, thoughtTex, tickWish, wish } from "./wishes";
+import { tripPickerState } from "./trip";
 import type { WishKind } from "./wishes";
 import { addCritterToHouse, places, savePlaces, startIdle, startStroll, type IdleKind, tickCritters, tickRadio, tickDance, tickFriends, tickWander, validPlace } from "./critters";
 import { partyFoods, picnic, startParty, tickPicnic, vaseFlowers } from "./picnic";
@@ -146,6 +147,9 @@ if (import.meta.env.DEV) {
     bubbles: () => bubbles.map((b) => screen(b.sprite.x, b.sprite.y)),
     bubble: () => (spawnBubble(), bubbles.length),
     zoomTo: (room: number | null) => zoomTo(room, false),
+    get tripPicker() {
+      return tripPickerState();
+    },
     get wishing() {
       if (!wish) return null;
       const b = wish.bubble;

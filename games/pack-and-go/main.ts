@@ -7,7 +7,7 @@ import { CritterSprite } from "@shared/critter-sprite";
 import { draggable } from "@shared/drag";
 import { confettiRain, floatHearts, sparkleBurst } from "@shared/effects";
 import { strings } from "@shared/i18n";
-import { backHref, critterParam, gameHref } from "@shared/nav";
+import { backHref, critterParams, gameHref } from "@shared/nav";
 import { artTexture } from "@shared/pixel";
 import { pick } from "@shared/random";
 import { tone } from "@shared/sound";
@@ -15,7 +15,7 @@ import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { IconButton, label, messageCard, panel } from "@shared/ui";
-import { type Destination, sendOnVacation } from "@shared/vacation";
+import { type Destination, MAX_GROUP, sendGroupOnVacation } from "@shared/vacation";
 import { babble, chirp } from "@shared/voice";
 import { drawEnvelope, drawHouseIcon, drawMailbox, drawThought, THOUGHT_CENTER } from "../doll-house/art";
 import { CELL, type Cell, CLOTH_COLORS, drawDestination, drawGarment, type Garment } from "./art";
@@ -29,14 +29,14 @@ const text = strings({
     nobody: "NO TRIPS YET",
     nobodyWhy: "WITH MORE THAN 12 CRITTERS,\nTHEY WISH FOR A VACATION",
     home: "TO THE HOUSE",
-    bye: (n: string) => `BYE ${n}!`,
+    bye: (names: string) => `BYE ${names}!`,
   },
   sv: {
     title: "Packa väskan",
     nobody: "INGA RESOR ÄN",
     nobodyWhy: "MED FLER ÄN 12 DJUR VILL\nDE ÅKA PÅ SEMESTER",
     home: "TILL HUSET",
-    bye: (n: string) => `HEJ DÅ ${n}!`,
+    bye: (names: string) => `HEJ DÅ ${names}!`,
   },
 });
 document.title = text.title;
@@ -62,12 +62,21 @@ const cached = (key: string, make: () => Parameters<typeof artTexture>[0]) => {
   return t;
 };
 
-// --- Who's going: the critter sent by the Doll House's vacation wish.
+// --- Who's going: the critter sent by the Doll House's vacation wish, and
+// any friends picked to come along (up to MAX_GROUP, one suitcase for all).
 
-const traveller = getCollection().find((c) => c && c.look && c.id === critterParam());
+const owned = getCollection().filter((c) => c && c.look);
+const travellers = critterParams()
+  .map((id) => owned.find((c) => c.id === id))
+  .filter((c) => !!c)
+  .slice(0, MAX_GROUP);
+/** The one who wished for the trip: it thinks of the destination. */
+const traveller = travellers[0];
+const anyTraveller = () => pick(travellers);
 
 // --- Puzzle size grows with the number of trips taken; once every size has
-// been packed, each trip picks one of them at random.
+// been packed, each trip picks one of them at random. A group needs a bigger
+// suitcase: one size up for each friend, never past the biggest.
 
 const TRIPS_KEY = `${GAME_ID}:trips`;
 const trips = Math.max(0, load<number>(TRIPS_KEY, 0) | 0);
@@ -81,7 +90,8 @@ const SIZES: [number, number][] = [
   [6, 5],
   [7, 5],
 ];
-const [COLS, ROWS] = SIZES[trips < SIZES.length ? trips : Math.floor(Math.random() * SIZES.length)];
+const baseSize = trips < SIZES.length ? trips : Math.floor(Math.random() * SIZES.length);
+const [COLS, ROWS] = SIZES[Math.min(SIZES.length - 1, baseSize + Math.max(0, travellers.length - 1))];
 /** The first trips are gentler: clothes already lie the right way round, and help comes sooner. */
 const EASY = trips < 3;
 const HINT_AFTER = EASY ? 4 : 9;
@@ -137,8 +147,7 @@ function layout() {
     tray = { x: v.x + 40, y: v.y + 360, w: left - 80 - v.x, h: v.height - 400 };
   }
   drawScene();
-  critter?.position.set(critterPos.x, critterPos.y);
-  bubble.position.set(critterPos.x + 40, critterPos.y - 70);
+  layoutCritters(portrait ? v.width - 340 : v.width * 0.44 - 80, !portrait);
   for (const p of pieces) if (p.placed) placeView(p, false);
   layoutTray(false);
 }
@@ -252,7 +261,7 @@ function place(p: Piece, col: number, row: number) {
   hintLayer.clear();
   idle = 0;
   if (allPacked()) void finish();
-  else if (Math.random() < 0.4) babble(traveller!.look, 1);
+  else if (Math.random() < 0.4) babble(anyTraveller().look, 1);
 }
 
 function unplace(p: Piece) {
@@ -331,7 +340,27 @@ destIcon.scale.set(0.75);
 bubble.addChild(cloud, destIcon);
 bubble.scale.set(0);
 ui.addChild(bubble);
-let critter: CritterSprite | null = null;
+let group: CritterSprite[] = [];
+/** One alone is big; a group stands smaller, side by side. */
+const critterPx = [4, 4, 3.2, 2.6, 2.4][travellers.length] ?? 2.4;
+
+/**
+ * The travellers in a row from critterPos, fitting `areaW`, with the wish
+ * bubble over them. Smaller critters stand on the same ground as one big one
+ * (`onGround`, in landscape) or stay centred (portrait, where the suitcase is
+ * right below).
+ */
+function layoutCritters(areaW: number, onGround: boolean) {
+  const n = group.length;
+  if (!n) return;
+  const size = 48 * critterPx;
+  const step = n > 1 ? Math.min(size * 0.95, (areaW - size) / (n - 1)) : 0;
+  const x0 = n > 1 ? critterPos.x - 100 + size / 2 : critterPos.x;
+  const y = critterPos.y + (onGround ? (192 - size) / 2 : 0);
+  group.forEach((c, i) => c.position.set(x0 + i * step, y + (i % 2 ? 12 : 0)));
+  const mid = x0 + ((n - 1) * step) / 2;
+  bubble.position.set(n > 1 ? mid - 20 : critterPos.x + 40, y - 70 + (n > 1 ? 30 : 0));
+}
 
 // --- Finish: zip it up and off they go.
 
@@ -339,9 +368,8 @@ async function finish() {
   if (busy) return;
   busy = true;
   hintLayer.clear();
-  const t = traveller!;
   // Saved first, so the trip counts even if the page is closed mid-goodbye.
-  sendOnVacation(t, dest);
+  sendGroupOnVacation(travellers, dest);
   save(TRIPS_KEY, trips + 1);
   const pad = cellPx * 0.3;
   const x = gridX - pad;
@@ -360,31 +388,39 @@ async function finish() {
   drawScene();
   confettiRain(fx, game.view, 60);
   [523, 659, 784, 1047, 784, 1047].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.12, type: "square", volume: 0.06 }), i * 110));
-  const c = critter!;
-  c.react("happy", 0);
-  chirp(t.look, t.name, { happy: true });
-  floatHearts(fx, c.x, c.y - 60, { count: 6, spread: 40, scale: 3 });
+  group.forEach((c, i) => {
+    c.react("happy", 0);
+    setTimeout(() => chirp(travellers[i].look, travellers[i].name, { happy: true }), i * 250);
+    floatHearts(fx, c.x, c.y - 60, { count: 6, spread: 40, scale: 3 });
+  });
   void tween(200, (k) => bubble.scale.set(5 * (1 - k)), ease.inQuad, bubble);
-  await c.hop(50);
-  // Hop over to the suitcase, then roll away together.
-  const cx0 = c.x;
-  const cy0 = c.y;
-  const tx = gridX - pad - 60;
-  const ty = gridY + ROWS * cellPx - 40;
-  await tween(500, (k) => c.position.set(cx0 + (tx - cx0) * k, cy0 + (ty - cy0) * k - Math.sin(k * Math.PI) * 120), ease.linear, c);
+  await Promise.all(group.map((c) => c.hop(50)));
+  // Hop over to the suitcase (a group climbs on top of it), then roll away together.
+  const size = 48 * critterPx;
+  const n = group.length;
+  await Promise.all(
+    group.map((c, i) => {
+      const cx0 = c.x;
+      const cy0 = c.y;
+      const tx = n > 1 ? gridX + (COLS * cellPx * (i + 0.5)) / n : gridX - pad - 60;
+      const tyi = n > 1 ? gridY - pad - size * 0.42 : gridY + ROWS * cellPx - 40;
+      return wait(i * 120).then(() =>
+        tween(500, (k) => c.position.set(cx0 + (tx - cx0) * k, cy0 + (tyi - cy0) * k - Math.sin(k * Math.PI) * 120), ease.linear, c),
+      );
+    }),
+  );
   const v = game.view;
-  const dx = v.x + v.width + 400 - c.x;
-  const parts: Container[] = [c, caseBody, lid];
+  const dx = v.x + v.width + 400 - Math.min(gridX - pad, ...group.map((c) => c.x - size / 2));
+  const parts: Container[] = [...group, caseBody, lid];
   const starts = parts.map((pp) => pp.x);
-  void tween(1500, (k) => parts.forEach((pp, i) => (pp.x = starts[i] + dx * k)), ease.inQuad, caseBody);
-  for (let i = 0; i < 4; i++) await c.hop(28);
+  void tween(1700, (k) => parts.forEach((pp, i) => (pp.x = starts[i] + dx * k)), ease.inQuad, caseBody);
+  for (let i = 0; i < 4; i++) await Promise.all(group.map((c) => c.hop(28)));
   await wait(400);
   showGoodbye();
 }
 
-/** Goodbye: the critter at its destination, a hint that a postcard is on its way, and a button home. */
+/** Goodbye: the critters at their destination, a hint that postcards are on their way, and a button home. */
 function showGoodbye() {
-  const t = traveller!;
   const card = new Container();
   const W = 560;
   const H = 400;
@@ -393,9 +429,16 @@ function showGoodbye() {
   scene.anchor.set(0.5);
   scene.scale.set(8);
   scene.position.set(-110, -30);
-  const pic = new CritterSprite(t.look, 3.4);
-  pic.position.set(-30, 30);
-  pic.react("happy", 0);
+  // The whole group on holiday together, in a little row in front of the view.
+  const n = travellers.length;
+  const picPx = [3.4, 3.4, 2.8, 2.3, 2][n] ?? 2;
+  const pics = travellers.map((t, i) => {
+    const pic = new CritterSprite(t.look, picPx);
+    const step = 48 * picPx * 0.8;
+    pic.position.set(-30 + (i - (n - 1) / 2) * step, 30 + (n > 1 ? 30 + (i % 2) * 14 : 0));
+    pic.react("happy", 0);
+    return pic;
+  });
   // The mailbox with its flag up: a postcard will come to the Doll House.
   const box = new Sprite(cached("mailbox", () => drawMailbox(true)));
   box.anchor.set(0.5, 1);
@@ -405,10 +448,14 @@ function showGoodbye() {
   env.anchor.set(0.5);
   env.scale.set(4);
   env.position.set(150, -100);
-  const bye = label(text.bye(t.name.toUpperCase()), { fontSize: 52, fill: palette.pinkDark });
+  const names = travellers.map((t) => t.name.toUpperCase());
+  const bye = label(text.bye(names.length > 1 ? `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}` : names[0]), {
+    fontSize: 52,
+    fill: palette.pinkDark,
+  });
   if (bye.width > W - 60) bye.scale.set((W - 60) / bye.width);
   bye.y = H / 2 - 60;
-  card.addChild(scene, pic, box, env, bye);
+  card.addChild(scene, ...pics, box, env, bye);
   const v = game.view;
   const k = Math.min(1, (v.width - 40) / (W + 20));
   card.position.set(v.x + v.width / 2, v.y + v.height / 2 - 40);
@@ -417,7 +464,7 @@ function showGoodbye() {
   void tween(300, (q) => card.scale.set(k * (0.6 + 0.4 * ease.outBack(q))), ease.linear, card);
   let time = 0;
   app.ticker.add((tk) => {
-    pic.update(tk.deltaMS / 1000);
+    for (const pic of pics) pic.update(tk.deltaMS / 1000);
     time += tk.deltaMS / 1000;
     env.y = -100 + Math.sin(time * 3) * 10;
     env.rotation = Math.sin(time * 2) * 0.15;
@@ -452,15 +499,15 @@ function start() {
       return p;
     })
     .sort(() => Math.random() - 0.5);
-  critter = new CritterSprite(traveller!.look, 4);
-  critterLayer.addChild(critter);
+  group = travellers.map((t) => new CritterSprite(t.look, critterPx));
+  critterLayer.addChild(...group);
   layout();
   for (const p of pieces) {
     const s = p.view.scale.x;
     p.view.scale.set(0);
     void tween(260, (k) => p.view.scale.set(s * ease.outBack(k)), ease.linear, p.view);
   }
-  chirp(traveller!.look, traveller!.name);
+  travellers.forEach((t, i) => setTimeout(() => chirp(t.look, t.name), i * 300));
   void tween(320, (k) => bubble.scale.set(5 * ease.outBack(k)), ease.linear, bubble);
 }
 
@@ -496,7 +543,7 @@ let time = 0;
 app.ticker.add((ticker: Ticker) => {
   const dt = ticker.deltaMS / 1000;
   time += dt;
-  critter?.update(dt);
+  for (const c of group) c.update(dt);
   if (!traveller || busy) return;
   idle += dt;
   // Stuck for a while: show where one loose piece goes, and wiggle it.
@@ -511,7 +558,7 @@ app.ticker.add((ticker: Ticker) => {
           .fill({ color: palette.mint, alpha: 0.5 });
       }
       free.wobble = 1;
-      babble(traveller.look, 2);
+      babble(anyTraveller().look, 2);
     }
   }
   for (const p of pieces) {
@@ -531,6 +578,7 @@ if (import.meta.env.DEV) {
     get state() {
       return {
         busy,
+        travellers: travellers.map((t) => t.id),
         cols: COLS,
         rows: ROWS,
         dest,
