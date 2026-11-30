@@ -77,14 +77,11 @@ const SIZES: [number, number][] = [
   [8, 5],
   [9, 6],
   [10, 7],
-  // Harder: still about a fingertip per path on a tablet (18×12 ≈ 50 px squares).
+  // Harder, but kept short of tedious: the biggest is 14×9.
   [11, 8],
   [12, 8],
   [13, 9],
   [14, 9],
-  [15, 10],
-  [16, 11],
-  [18, 12],
 ];
 const LEVEL_KEY = `${GAME_ID}:level`;
 let level = Math.max(0, load<number>(LEVEL_KEY, 0) | 0);
