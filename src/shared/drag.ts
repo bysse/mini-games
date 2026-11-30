@@ -34,7 +34,9 @@ export function draggable(game: Game, target: Container, handlers: DragHandlers)
     stage.on("globalpointermove", move);
     stage.on("pointerup", up);
     stage.on("pointerupoutside", up);
-    stage.on("pointercancel", up); // the system took the touch away: end the drag too
+    // Pixi doesn't pass the browser's pointercancel on, so listen on the page:
+    // when the system takes the touch away, the drag ends where it last was.
+    window.addEventListener("pointercancel", cancel);
   };
   const move = (e: FederatedPointerEvent) => {
     if (e.pointerId !== pointerId) return;
@@ -48,8 +50,17 @@ export function draggable(game: Game, target: Container, handlers: DragHandlers)
     stage.off("globalpointermove", move);
     stage.off("pointerup", up);
     stage.off("pointerupoutside", up);
-    stage.off("pointercancel", up);
+    window.removeEventListener("pointercancel", cancel);
     handlers.onEnd?.(local(e));
+  };
+  const cancel = (e: PointerEvent) => {
+    if (e.pointerId !== pointerId) return;
+    pointerId = null;
+    stage.off("globalpointermove", move);
+    stage.off("pointerup", up);
+    stage.off("pointerupoutside", up);
+    window.removeEventListener("pointercancel", cancel);
+    handlers.onEnd?.(last.clone());
   };
 
   target.on("pointerdown", down);
@@ -58,6 +69,6 @@ export function draggable(game: Game, target: Container, handlers: DragHandlers)
     stage.off("globalpointermove", move);
     stage.off("pointerup", up);
     stage.off("pointerupoutside", up);
-    stage.off("pointercancel", up);
+    window.removeEventListener("pointercancel", cancel);
   };
 }
