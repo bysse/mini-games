@@ -560,6 +560,11 @@ const up = (e: FederatedPointerEvent) => {
 };
 stage.on("pointerup", up);
 stage.on("pointerupoutside", up);
+// Pixi doesn't pass the browser's pointercancel on: if the system takes the
+// touch away mid-draw, finish the stroke so the game never stays stuck.
+window.addEventListener("pointercancel", (e) => {
+  if (state === "drawing" && e.pointerId === pointerId) endStroke();
+});
 
 // --- Start
 
