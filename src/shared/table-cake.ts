@@ -48,6 +48,66 @@ export function tableCakeArt(): PixelArt | null {
   return s.bites ? bitten(a, s.bites) : a;
 }
 
+/**
+ * The table cake as it looks now, shrunk to fit a `maxW` × `maxH` icon (outline
+ * not counted), e.g. for a wish bubble. Null for the plain cake.
+ */
+export function tableCakeIcon(maxW: number, maxH: number): PixelArt | null {
+  const art = tableCakeArt();
+  return art ? fitArt(art, maxW, maxH) : null;
+}
+
+/**
+ * Shrink art (by any factor, never grow it) to fit `maxW` × `maxH`: each new
+ * pixel takes the most common colour under it, the old outline is dropped
+ * and a fresh one drawn round the result.
+ */
+export function fitArt(art: PixelArt, maxW: number, maxH: number): PixelArt {
+  const ink = palette.ink;
+  let x0 = art.w;
+  let x1 = -1;
+  let y0 = art.h;
+  let y1 = -1;
+  for (let y = 0; y < art.h; y++)
+    for (let x = 0; x < art.w; x++) {
+      const c = art.px[y * art.w + x];
+      if (c === EMPTY || c === ink) continue;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }
+  if (x1 < 0) return new PixelArt(1, 1, 1);
+  const bw = x1 - x0 + 1;
+  const bh = y1 - y0 + 1;
+  const k = Math.max(1, bw / maxW, bh / maxH);
+  const w = Math.max(1, Math.round(bw / k));
+  const h = Math.max(1, Math.round(bh / k));
+  const out = new PixelArt(w, h, 1);
+  const N = 4; // samples per side of each new pixel
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const count = new Map<number, number>();
+      let filled = 0;
+      for (let b = 0; b < N; b++)
+        for (let a = 0; a < N; a++) {
+          const x = x0 + Math.floor(((i + (a + 0.5) / N) * bw) / w);
+          const y = y0 + Math.floor(((j + (b + 0.5) / N) * bh) / h);
+          const c = art.px[y * art.w + x];
+          if (c === EMPTY) continue;
+          filled++;
+          // Ink inside the cake (lines, eyes) still counts, but loses to real colours on a tie.
+          count.set(c, (count.get(c) ?? 0) + (c === ink ? 0.9 : 1));
+        }
+      if (filled * 2 < N * N) continue;
+      let best = EMPTY;
+      let bestN = 0;
+      for (const [c, n] of count) if (n > bestN) [best, bestN] = [c, n];
+      out.set(i, j, best);
+    }
+  return out.outline();
+}
+
 /** One bite. Returns the bites left (0: it's gone and the plain cake is back). */
 export function biteTableCake(): number {
   const s = read();

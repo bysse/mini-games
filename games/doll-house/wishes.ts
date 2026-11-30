@@ -5,6 +5,7 @@ import { tone } from "@shared/sound";
 import { chirp } from "@shared/voice";
 import { ease, tween } from "@shared/tween";
 import { drawPackIcon } from "../pack-and-go/art";
+import { tableCakeIcon } from "@shared/table-cake";
 import { wantsVacations } from "@shared/vacation";
 import { C, drawCake, drawThought, drawWishIcon, THOUGHT_CENTER } from "./art";
 import { boing, critters, dragging, fx, state, tex } from "./scene";
@@ -33,7 +34,8 @@ export const thoughtTex = tex(drawThought());
 export const wishTargets: Record<WishKind, { room: () => number; thing: () => Sprite; icon: () => Texture }> = {
   bath: { room: () => 5, thing: () => tubFront, icon: () => tex(drawWishIcon("bath")) },
   sleep: { room: () => roomOf(bed), thing: () => bed, icon: () => tex(drawWishIcon("sleep")) },
-  eat: { room: () => roomOf(table), thing: () => cake, icon: () => tex(drawCake()) },
+  // A cake from the Bakery on the table shows, shrunk, in the bubble.
+  eat: { room: () => roomOf(table), thing: () => cake, icon: () => tex(tableCakeIcon(16, 14) ?? drawCake()) },
   slide: { room: () => 4, thing: () => slide, icon: () => tex(drawWishIcon("slide")) },
   dance: { room: () => roomOf(radio), thing: () => radio, icon: () => tex(drawWishIcon("dance")) },
   // Only when the house is full: granted by packing the suitcase in Pack & Go.
