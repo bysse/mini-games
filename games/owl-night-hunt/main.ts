@@ -269,6 +269,8 @@ interface Item {
   kind: Kind;
   fx: number;
   fy: number;
+  /** Where it stands now: its spot on the ground, kept out from behind the owl tree. */
+  at: { x: number; y: number };
   sprite: Sprite;
   /** The three fireflies of a firefly item. */
   flies: Sprite[];
@@ -319,6 +321,7 @@ function placeItems() {
   const kinds = shuffle([...KINDS]).slice(0, n);
   const g = groundRect();
   const box = owlBox();
+  if (!moved) light = target = restSpot();
   const spots: { x: number; y: number }[] = [];
   for (const kind of kinds) {
     let best = { x: 0, y: 0 };
@@ -329,7 +332,7 @@ function placeItems() {
       const y = g.y + rand(0.05, 1) * g.h;
       if (x < box.x1 && y < box.y1) continue;
       // Not right under the light either, so nothing is found by itself.
-      if (Math.hypot(x - light.x, y - light.y) < 260) continue;
+      if (Math.hypot(x - light.x, y - light.y) < LIGHT_CLEAR) continue;
       const d = Math.min(9999, ...spots.map((s) => Math.hypot(s.x - x, s.y - y)));
       if (d > bestD) {
         bestD = d;
@@ -344,6 +347,7 @@ function placeItems() {
       kind,
       fx: (best.x - g.x) / g.w,
       fy: (best.y - g.y) / g.h,
+      at: best,
       sprite: s,
       flies: [],
       z: null,
@@ -372,13 +376,38 @@ function placeItems() {
     }
     items.push(it);
   }
+  settleItems();
   buildTray();
 }
 
-const itemPos = (it: Item) => {
+/**
+ * Puts each item at its spot on the ground for the current screen. Spots are
+ * kept as fractions of the ground, so turning the screen can carry one in
+ * behind the owl tree (drawn on top): nudge those right, clear of the tree
+ * and of the other items.
+ */
+function settleItems() {
   const g = groundRect();
-  return { x: g.x + it.fx * g.w, y: g.y + it.fy * g.h };
-};
+  const box = owlBox();
+  const placed: { x: number; y: number }[] = [];
+  for (const it of items) {
+    let x = g.x + it.fx * g.w;
+    const y = g.y + it.fy * g.h;
+    // Sprites stand on their feet, so only the band above the box's bottom matters.
+    const half = it.kind === "fireflies" ? 64 : (it.sprite.texture.width * W) / 2;
+    const clear = box.x1 + half + 8;
+    if (y < box.y1 && x < clear) {
+      x = clear;
+      const right = g.x + g.w;
+      while (x < right && placed.some((p) => Math.abs(p.x - x) < 100 && Math.abs(p.y - y) < 90)) x += 20;
+      x = Math.min(x, right);
+    }
+    it.at = { x, y };
+    placed.push(it.at);
+  }
+}
+
+const itemPos = (it: Item) => it.at;
 /** Middle of an item (sprites stand on their feet). */
 const itemCenter = (it: Item) => {
   const p = itemPos(it);
@@ -422,6 +451,8 @@ ui.addChild(switchBtn, againBtn, hand);
 type State = "hunt" | "done" | "switching";
 let state: State = "hunt";
 let time = 0;
+/** How far from the resting light things are hidden, so nothing is found by itself. */
+const LIGHT_CLEAR = 260;
 let light = { x: 600, y: 500 };
 let target = { x: 600, y: 500 };
 let moved = false;
@@ -494,7 +525,36 @@ function layout() {
   }
   darkFill.clear().rect(0, 0, dw, dh).fill(NIGHT);
   darkSprite.position.set(v.x, v.y);
-  if (!moved) light = target = { x: v.x + v.width * 0.6, y: g.y + g.h * 0.45 };
+  settleItems();
+  if (!moved) light = target = restSpot();
+}
+
+/**
+ * Where the light rests before the first touch. A turn of the screen moves it
+ * and the items differently, so if the usual spot now lands near something
+ * hidden, rest where the light is furthest from everything instead.
+ */
+function restSpot() {
+  const v = game.view;
+  const g = groundRect();
+  const box = owlBox();
+  const usual = { x: v.x + v.width * 0.6, y: g.y + g.h * 0.45 };
+  const hidden = items.filter((it) => !it.found).map((it) => it.at);
+  const gap = (p: { x: number; y: number }) => Math.min(9999, ...hidden.map((h) => Math.hypot(h.x - p.x, h.y - p.y)));
+  if (gap(usual) >= LIGHT_CLEAR) return usual;
+  let best = usual;
+  let bestGap = gap(usual);
+  for (let i = 0; i <= 8; i++)
+    for (let j = 0; j <= 6; j++) {
+      const p = { x: g.x + (g.w * i) / 8, y: g.y + (g.h * j) / 6 };
+      if (p.x < box.x1 && p.y < box.y1) continue;
+      const d = gap(p);
+      if (d > bestGap) {
+        best = p;
+        bestGap = d;
+      }
+    }
+  return best;
 }
 game.onResize(() => layout());
 
