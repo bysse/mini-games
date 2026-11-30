@@ -2,7 +2,8 @@
  * Visitors: now and then a little guest drops by. A bird lands on the roof
  * (by day), a mouse peeks out of its hole in the kitchen, and in spring and
  * summer a butterfly flutters over the lawn. Tap one and it scurries or flies
- * off; left alone it leaves by itself after a while.
+ * off; left alone it leaves by itself after a while. At sunrise birds sing
+ * and one comes by.
  */
 import { Sprite, type Texture } from "pixi.js";
 import { floatHearts, sparkleBurst } from "@shared/effects";
@@ -11,7 +12,7 @@ import { tone } from "@shared/sound";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { A, C, drawBird, drawButterfly, drawMouse, drawMouseHole, F, HOUSE_X, HOUSE_Y } from "./art";
-import { critters, floatSprite, furnBack, furnFront, fx, GROUND_Y, HOUSE_R, noteTex, place, SEASON, state, tappable, tex, weather } from "./scene";
+import { critters, floatSprite, furnBack, furnFront, fx, GROUND_Y, hooks, HOUSE_R, noteTex, place, SEASON, state, tappable, tex, weather } from "./scene";
 import { FLOOR, stove, table } from "./furniture";
 
 export type VisitorKind = "bird" | "mouse" | "butterfly";
@@ -211,6 +212,15 @@ export async function visit(kind?: VisitorKind) {
     busy = false;
   }
 }
+
+/** Morning birdsong: a few rising and falling tweets, then (unless it rains) a bird drops by. */
+hooks.sunrise = () => {
+  const song = [1568, 1976, 2349, 1976, 2637, 2349, 1760, 2093];
+  song.forEach((f, i) => setTimeout(() => tone({ freq: f, slideTo: f * (i % 2 ? 0.85 : 1.15), duration: 0.07, type: "sine", volume: 0.05 }), 400 + i * 140 + (i >= 4 ? 300 : 0)));
+  if (weather.kind === "rain" || state.picnic) return;
+  timer = rand(30, 60);
+  setTimeout(() => void visit("bird"), 1800);
+};
 
 export function tickVisitors(dt: number) {
   if (busy || state.picnic) return;

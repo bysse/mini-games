@@ -4,7 +4,7 @@ import { addBackButton } from "@shared/chrome";
 import { strings } from "@shared/i18n";
 import { artTexture } from "@shared/pixel";
 import { rand } from "@shared/random";
-import { season } from "@shared/season";
+import { forcedTime, isNightTime, season } from "@shared/season";
 import { load } from "@shared/storage";
 import { ease, tween } from "@shared/tween";
 import { A, drawHouse, drawNote, drawZ, HOUSE_H, HOUSE_X, HOUSE_Y, roomDesign, ROOMS } from "./art";
@@ -88,9 +88,26 @@ export const LAWN = 170;
 /** The house's right edge. */
 export const HOUSE_R = HOUSE_X + 200 * A;
 
+/**
+ * Day and night follow the clock (see seasons.ts). Tapping the moon/sun button
+ * holds its choice until the next sunset or sunrise; that's saved here as
+ * { night, until } so it survives a reload. (Older saves hold a plain boolean,
+ * which the clock overrides.)
+ */
+export const NIGHT_KEY = `${GAME_ID}:night`;
+export interface NightHold {
+  night: boolean;
+  /** ms since epoch: when the clock takes over again. */
+  until: number;
+}
+const savedHold = load<NightHold | boolean | null>(NIGHT_KEY, null);
+/** A button choice still holding at start, if any (`?time=` always wins). */
+export const startHold: NightHold | null =
+  !forcedTime() && savedHold && typeof savedHold === "object" && typeof savedHold.until === "number" && Date.now() < savedHold.until ? savedHold : null;
+
 /** Flags several parts change and read. */
 export const state = {
-  isNight: load<boolean>(`${GAME_ID}:night`, false) === true,
+  isNight: startHold ? startHold.night === true : isNightTime(),
   /** A picnic on the lawn is going on (see picnic.ts). */
   picnic: false,
   /** The room zoomed into, or null for the whole house. */
@@ -102,6 +119,8 @@ export const state = {
 /** Calls from earlier modules into later ones (set by the later module). */
 export const hooks = {
   endParty: () => {},
+  /** The sun came up by the clock (visitors.ts: birdsong and a bird). */
+  sunrise: () => {},
 };
 
 /** Everyone living in the house (filled at start). */
