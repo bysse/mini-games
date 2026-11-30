@@ -15,7 +15,7 @@ import { toast } from "@shared/ui";
 import { C, F, HOUSE_TUB_W, HOUSE_X, roomDesign, SLIDE_END, SLIDE_TOP } from "./art";
 import { GAME_ID, GROUND_Y, HOUSE_R, ROOM_COUNT, SNOWMAN_X, boing, critterLayer, critters, dragging, floatSprite, fx, game, inBox, noteTex, roomAt, rx, state, tappable, text, toRoot, toWorld, ui, winter, zTex } from "./scene";
 import type { XY } from "./scene";
-import { BED_STAND, S, SOFA_STAND, TUB_SCALE, TUB_X, ball, bed, cake, fridge, fridgeClosed, fridgeOpen, gate, patch, radio, slide, sofa, stove, table, toyBox, tubBack, tubFront, tubTop, vanity } from "./furniture";
+import { BED_STAND, S, SOFA_STAND, TUB_SCALE, TUB_X, ball, bed, cake, gate, patch, radio, slide, sofa, stove, table, toyBox, tubBack, tubFront, tubTop, vanity } from "./furniture";
 import { cafePortal, gardenPortal, gatePortal, hidePortal, mirrorPortal, spaPortal, toyPortal } from "./portals";
 import { zoomTarget } from "./zoom";
 import { grantWish, makeWish, showWishPlace, wish } from "./wishes";
@@ -419,17 +419,6 @@ tappable(cake, () => {
   roomReact(3, munch);
   tone({ freq: 700, slideTo: 1000, duration: 0.12, type: "square", volume: 0.06 });
 });
-tappable(fridge, () => {
-  if (fridge.texture === fridgeOpen) return;
-  fridge.texture = fridgeOpen;
-  tone({ freq: 330, slideTo: 660, duration: 0.15, type: "triangle", volume: 0.08 });
-  roomReact(3, (c) => c.sprite.react("surprised", 500));
-  setTimeout(() => roomReact(3, munch), 500);
-  setTimeout(() => {
-    if (!fridge.destroyed) fridge.texture = fridgeClosed;
-  }, 1600);
-});
-
 export let ballBusy = false;
 tappable(ball, () => {
   if (ballBusy) return;

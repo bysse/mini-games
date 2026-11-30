@@ -62,7 +62,6 @@ export function toggleCurtain(c: Curtain) {
 }
 
 // --- The fridge opens to show snacks; drag one onto a critter and it eats it.
-// (Replaces the fridge's plain open-and-munch tap from critters.ts.)
 
 export interface Snack {
   kind: SnackKind;
@@ -130,8 +129,7 @@ export function closeFridge() {
   tone({ freq: 500, slideTo: 280, duration: 0.1, type: "triangle", volume: 0.06 });
 }
 
-fridge.removeAllListeners("pointertap");
-fridge.on("pointertap", () => {
+tappable(fridge, () => {
   boing(fridge);
   if (fridgeIsOpen()) closeFridge();
   else openFridge();
