@@ -9,6 +9,7 @@ import { drawWayHomeCard } from "../games/way-home/art";
 import { drawCafeIcon } from "../games/critter-cafe/art";
 import { drawBakeryIcon } from "../games/bakery/art";
 import { drawPuddleRunCard } from "../games/puddle-run/art";
+import { drawBounceTowerIcon } from "../games/bounce-tower/art";
 import { drawPatch } from "../games/garden/art";
 import type { Localized } from "./shared/i18n";
 import type { PixelColors } from "./shared/pixel-canvas";
@@ -151,6 +152,16 @@ export const games: GameInfo[] = [
     },
     icon: () => drawPuddleRunCard().toCanvas(),
     color: palette.sky,
+  },
+  {
+    id: "bounce-tower",
+    title: { en: "Bounce Tower", sv: "Studstornet" },
+    description: {
+      en: "Bounce up through clouds and pillows to the rainbow!",
+      sv: "Studsa upp genom moln och kuddar till regnbågen!",
+    },
+    icon: () => drawBounceTowerIcon().toCanvas(),
+    color: palette.lavender,
   },
   {
     id: "garden",

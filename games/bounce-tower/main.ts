@@ -401,6 +401,16 @@ const endSteer = (e: FederatedPointerEvent) => {
 };
 stage.on("pointerup", endSteer);
 stage.on("pointerupoutside", endSteer);
+// Pixi doesn't pass the browser's pointercancel on; let go of the steering
+// finger when the system takes the touch away, or when the page is hidden.
+const releaseFinger = () => {
+  fingerId = null;
+  fingerX = null;
+};
+window.addEventListener("pointercancel", (e) => {
+  if (e.pointerId === fingerId) releaseFinger();
+});
+window.addEventListener("blur", releaseFinger);
 
 /** Sideways tilt in degrees, positive to the right, whichever way the tablet is held. */
 let tilt = 0;
