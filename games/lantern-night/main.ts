@@ -675,16 +675,23 @@ function puff(x: number, y: number, count = 14): Promise<void> {
   return new Promise((r) => setTimeout(r, count * 22 + 260));
 }
 
-/** Lanterns the dragon is on its way to light, in tap order. */
-const queue: Lantern[] = [];
+/**
+ * Lanterns the dragon is on its way to light, in tap order, by index. A
+ * rotation rebuilds the garden with new Lantern objects, so the current one is
+ * looked up again after every wait.
+ */
+const queue: number[] = [];
 let busy = false;
+
+const lanternAt = (i: number) => lanterns.find((l) => l.i === i);
 
 async function work() {
   if (busy) return;
   busy = true;
   while (queue.length) {
-    const l = queue[0];
-    if (l.lit || !lanterns.includes(l)) {
+    const i = queue[0];
+    const l = lanternAt(i);
+    if (!l || l.lit) {
       queue.shift();
       continue;
     }
@@ -693,14 +700,13 @@ async function work() {
     let side = dragon.x < l.cx ? -1 : 1;
     if (l.cx + side * 110 < v.x + 70 || l.cx + side * 110 > v.x + v.width - 70) side = -side;
     await dragon.flyTo(l.cx + side * 110, l.cy - 4);
-    if (!lanterns.includes(l)) {
-      queue.shift();
-      continue;
-    }
+    // The garden was laid out again on the way: fly to where it is now.
+    if (lanternAt(i) !== l) continue;
     dragon.face(-side);
     await puff(l.cx, l.cy);
     queue.shift();
-    lightLantern(l);
+    const now = lanternAt(i);
+    if (now) lightLantern(now);
     await new Promise((r) => setTimeout(r, 180));
   }
   busy = false;
@@ -718,12 +724,12 @@ function tapAt(x: number, y: number) {
     return best;
   };
   const dark = near(
-    lanterns.filter((l) => !l.lit && !queue.includes(l)),
+    lanterns.filter((l) => !l.lit && !queue.includes(l.i)),
     170,
   );
   if (dark && state === "playing") {
     hinted = true;
-    queue.push(dark);
+    queue.push(dark.i);
     swing(dark, 0.12);
     tone({ freq: 660, slideTo: 880, duration: 0.06, type: "triangle", volume: 0.04 });
     void work();
