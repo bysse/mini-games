@@ -257,13 +257,14 @@ export function drawBlocks(): PixelArt {
 }
 
 export function drawPlant(): PixelArt {
-  const a = new PixelArt(18, 30, 1);
-  a.ellipse(6, 10, 4, 8, palette.mint);
-  a.ellipse(12, 9, 4, 8, palette.mint);
-  a.ellipse(9, 6, 3.5, 7, mix(palette.mint, 0x5fbf8f, 0.4));
-  a.poly([[3, 17], [15, 17], [13, 29], [5, 29]], 0xff9e80);
+  const a = new PixelArt(14, 24, 1);
+  a.ellipse(4.5, 8, 3.2, 6.5, palette.mint);
+  a.ellipse(9.5, 7.5, 3.2, 6.5, palette.mint);
+  a.ellipse(7, 5, 2.8, 5.5, mix(palette.mint, 0x5fbf8f, 0.4));
+  a.poly([[2, 13], [12, 13], [10.5, 23.5], [3.5, 23.5]], 0xff9e80);
   a.outline();
-  a.rect(3, 17, 12, 2, dark(0xff9e80, 0.15));
+  a.rect(2, 13, 10, 2, dark(0xff9e80, 0.15));
+  a.rect(4, 4, 1, 3, light(palette.mint, 0.4), onlyOn(palette.mint));
   return a;
 }
 
@@ -412,13 +413,15 @@ export function drawSlide(): PixelArt {
 export const SLIDE_TOP: [number, number] = [-14, -33];
 export const SLIDE_END: [number, number] = [20, -3];
 
-export function drawBall(): PixelArt {
-  const a = new PixelArt(14, 14);
-  a.circle(7, 7, 6.5, palette.pink);
+/** The playroom ball; `small` is the one critters toss in the yard. */
+export function drawBall(small = false): PixelArt {
+  const n = small ? 10 : 14;
+  const a = new PixelArt(n, n, 1);
+  a.circle(n / 2, n / 2, n / 2 - 0.5, palette.pink);
   a.outline();
-  a.rect(0, 6, 14, 2, 0xffffff, onlyOn(palette.pink));
-  a.circle(7, 7, 2, palette.lemon);
-  a.set(4, 3, 0xffffff).set(5, 3, 0xffffff);
+  a.rect(0, n / 2 - 1, n, 2, 0xffffff, onlyOn(palette.pink));
+  a.circle(n / 2, n / 2, small ? 1.4 : 2, palette.lemon);
+  a.set(small ? 3 : 4, small ? 2 : 3, 0xffffff).set(small ? 4 : 5, small ? 2 : 3, 0xffffff);
   return a;
 }
 
@@ -476,16 +479,16 @@ export function drawCards(): PixelArt {
 
 /** Thought bubble for a critter's wish, 32×28; the tail points down-left. */
 export function drawThought(): PixelArt {
-  const a = new PixelArt(32, 28, 1);
-  a.ellipse(18, 11.5, 13.5, 10.5, white);
-  a.circle(6.5, 22.5, 2.6, white);
-  a.circle(2.5, 26, 1.6, white);
+  const a = new PixelArt(35, 31, 1);
+  a.ellipse(20, 12.5, 14.8, 11.5, white);
+  a.circle(7, 25, 2.8, white);
+  a.circle(2.7, 28.8, 1.8, white);
   a.outline();
-  a.rect(9, 5, 3, 1, light(palette.sky, 0.5)).rect(8, 6, 1, 2, light(palette.sky, 0.5));
+  a.rect(10, 5, 3, 1, light(palette.sky, 0.5)).rect(9, 6, 1, 2, light(palette.sky, 0.5));
   return a;
 }
 /** Centre of the thought bubble's cloud, in art pixels. */
-export const THOUGHT_CENTER: [number, number] = [19, 12.5]; // canvas pixels, margin included
+export const THOUGHT_CENTER: [number, number] = [21, 13.5]; // canvas pixels, margin included
 
 // --- Garden
 
@@ -516,20 +519,20 @@ export function drawGate(open = false): PixelArt {
 
 /** Checked picnic blanket, 100×36, seen from the front at a slant. */
 export function drawBlanket(): PixelArt {
-  const a = new PixelArt(100, 36, 1);
-  a.poly([[10, 0], [90, 0], [99, 33], [1, 33]], palette.pink);
+  const a = new PixelArt(110, 40, 1);
+  a.poly([[11, 0], [99, 0], [109, 37], [1, 37]], palette.pink);
   a.outline();
   const on = onlyOn(palette.pink);
-  for (let y = 0; y < 34; y++) {
-    for (let x = 0; x < 100; x++) {
+  for (let y = 0; y < 38; y++) {
+    for (let x = 0; x < 110; x++) {
       // Checks narrow towards the back to fake perspective.
-      const k = 0.75 + (y / 33) * 0.25;
-      const cx = Math.floor(((x - 50) / k + 50) / 8);
-      const cy = Math.floor(y / 6);
+      const k = 0.75 + (y / 37) * 0.25;
+      const cx = Math.floor(((x - 55) / k + 55) / 9);
+      const cy = Math.floor(y / 6.6);
       if ((cx + cy) % 2 === 0) a.set(x, y, white, on);
     }
   }
-  for (let x = 3; x < 98; x += 4) a.rect(x, 34, 2, 2, light(palette.pink, 0.2));
+  for (let x = 3; x < 108; x += 4) a.rect(x, 38, 2, 2, light(palette.pink, 0.2));
   return a;
 }
 
@@ -573,24 +576,26 @@ export function drawPostcardMini(dest: "beach" | "snow" | "camping"): PixelArt {
 
 /** Mailbox on a post, 24×32, side view: a rounded box with a flag that's up when mail has come. */
 export function drawMailbox(flagUp: boolean): PixelArt {
-  const a = new PixelArt(24, 32, 1);
+  const a = new PixelArt(31, 42, 1);
   const box = palette.sky;
-  a.rect(9, 16, 4, 16, wood); // post
-  a.rect(2, 5, 17, 12, box); // box
-  a.ellipse(10.5, 6, 8.5, 4, box);
+  a.rect(12, 21, 5, 21, wood); // post
+  a.rect(2, 8, 23, 14, box); // box
+  a.ellipse(13.5, 9, 11.5, 5.5, box); // round top
   a.outline();
-  a.rect(10, 17, 1, 14, light(wood, 0.4));
-  a.rect(3, 7, 15, 2, light(box, 0.4), onlyOn(box)); // shine
-  a.rect(1, 6, 3, 11, dark(box, 0.25)); // door at the front
-  a.rect(5, 12, 4, 2, white, onlyOn(box)).rect(5, 12, 1, 2, palette.pink, onlyOn(box)); // little heart-ish label
+  a.rect(13, 22, 1, 19, light(wood, 0.4));
+  a.rect(4, 7, 18, 2, light(box, 0.4), onlyOn(box)); // shine
+  a.rect(1, 8, 4, 14, dark(box, 0.25)); // door at the front
+  a.rect(1, 8, 1, 14, dark(box, 0.4));
+  a.rect(8, 15, 7, 4, white, onlyOn(box)); // label
+  a.grid(10, 16, ["p.p", ".p."], { p: palette.pink }); // with a tiny heart
   // Flag on the far side.
   const flag = palette.pinkDark;
   if (flagUp) {
-    a.rect(19, 2, 2, 11, ink).rect(21, 2, 3, 4, ink);
-    a.rect(20, 3, 1, 9, flag).rect(21, 3, 2, 2, flag);
+    a.rect(25, 2, 3, 17, ink).rect(27, 2, 4, 7, ink);
+    a.rect(26, 3, 1, 15, flag).rect(27, 3, 3, 5, flag);
   } else {
-    a.rect(18, 11, 6, 3, ink);
-    a.rect(19, 12, 4, 1, flag);
+    a.rect(23, 14, 8, 5, ink);
+    a.rect(24, 15, 6, 3, flag);
   }
   return a;
 }
@@ -607,16 +612,19 @@ export function drawEnvelope(): PixelArt {
 
 /** Snowman for the winter lawn, 20×28. */
 export function drawSnowman(): PixelArt {
-  const a = new PixelArt(20, 28, 1);
-  a.circle(10, 20, 7.5, white).circle(10, 9, 5.5, white);
-  a.rect(5, 2, 10, 2, ink).rect(7, 0, 6, 3, ink); // hat
+  const a = new PixelArt(26, 36, 1);
+  a.circle(13, 26, 9.5, white).circle(13, 12.5, 7, white);
+  a.rect(9, 0, 8, 6, ink).rect(6, 5, 14, 2, ink); // hat
   a.outline();
-  a.rect(5, 2, 10, 1, palette.pinkDark).rect(7, 0, 6, 2, dark(ink, 0)).rect(7, 1, 6, 1, palette.pinkDark);
-  a.set(8, 8, ink).set(12, 8, ink).rect(10, 10, 3, 1, 0xff9a3c);
-  a.rect(5, 14, 10, 2, palette.pink); // scarf
-  a.rect(12, 15, 2, 4, palette.pink);
-  a.set(10, 19, ink).set(10, 22, ink);
-  a.rect(4, 13, 1, 1, light(palette.sky, 0.5)).rect(14, 18, 1, 1, light(palette.sky, 0.5));
+  a.rect(10, 1, 6, 3, dark(ink, 0)).rect(10, 3, 6, 1, palette.pinkDark); // band
+  a.set(10, 11, ink).set(16, 11, ink); // eyes
+  a.rect(13, 13, 4, 1, 0xff9a3c).set(13, 14, dark(0xff9a3c, 0.2)); // carrot
+  a.set(11, 16, ink).set(12, 17, ink).set(13, 17, ink).set(14, 17, ink).set(15, 16, ink); // smile
+  a.set(9, 14, palette.blush).set(17, 14, palette.blush);
+  a.rect(6, 18, 14, 3, palette.pink); // scarf
+  a.rect(15, 20, 3, 6, palette.pink).rect(15, 23, 3, 1, palette.pinkDark);
+  a.set(13, 25, ink).set(13, 29, ink); // buttons
+  a.rect(6, 9, 1, 2, light(palette.sky, 0.5)).rect(6, 24, 1, 3, light(palette.sky, 0.5));
   return a;
 }
 
@@ -635,31 +643,39 @@ export function drawXmasTree(): PixelArt {
 
 /** A little bird, 12×10, facing right; `flap` raises its wing. */
 export function drawBird(flap = false): PixelArt {
-  const a = new PixelArt(12, 10, 1);
+  const a = new PixelArt(20, 16, 1);
   const body = palette.sky;
-  a.ellipse(5.5, 6, 4.5, 3.2, body).circle(8.5, 3.5, 2.6, body);
-  a.rect(0, 4, 2, 2, body); // tail
+  a.ellipse(8.5, 9, 7, 4.8, body); // body
+  a.circle(13.5, 5.5, 4, body); // head
+  a.poly([[0, 4.5], [5, 7], [3, 10.5]], body); // tail
+  a.poly([[17, 4.5], [19.8, 6], [17, 7.5]], 0xff9a3c); // beak
+  a.rect(7, 13, 1, 3, 0xff9a3c).rect(10, 13, 1, 3, 0xff9a3c); // legs
+  if (flap) a.ellipse(7.5, 3.5, 3.5, 3, light(body, 0.35)); // wing up
   a.outline();
-  a.set(9, 3, ink);
-  a.rect(11, 4, 1, 1, 0xff9a3c);
-  a.set(8, 5, palette.blush);
-  if (flap) a.rect(3, 1, 4, 3, light(body, 0.35)).outline();
-  else a.rect(3, 5, 4, 2, light(body, 0.35));
-  a.rect(5, 9, 1, 1, 0xff9a3c).rect(7, 9, 1, 1, 0xff9a3c);
+  a.ellipse(10, 11, 4, 2, light(body, 0.55), onlyOn(body)); // belly
+  if (!flap) a.ellipse(7, 8.5, 3.5, 2, light(body, 0.35), onlyOn(body)); // wing folded
+  a.rect(14, 4, 1, 2, ink); // eye
+  a.set(13, 7, palette.blush).set(14, 7, palette.blush);
+  a.set(12, 3, white);
   return a;
 }
 
 /** A mouse, 14×9, facing right. */
 export function drawMouse(): PixelArt {
-  const a = new PixelArt(14, 9, 1);
+  const a = new PixelArt(20, 13, 1);
   const fur = 0xd8c3b0;
-  a.ellipse(6, 5.5, 5, 3.4, fur).circle(10, 4.5, 2.6, fur);
-  a.circle(8.5, 1.8, 1.8, fur);
+  a.ellipse(8, 8, 6.8, 4.5, fur); // body
+  a.circle(14, 7.5, 3.6, fur); // head
+  a.poly([[19.6, 8.5], [16.5, 6], [16.5, 10]], fur); // snout
+  a.circle(12.5, 3.2, 2.6, fur); // ear
   a.outline();
-  a.set(8.5, 1.8, palette.pink);
-  a.set(11, 4, ink).set(13, 5, palette.pink);
-  a.line(0, 4, 1, 6, palette.pink); // tail
-  a.rect(4, 8, 1, 1, palette.pink).rect(8, 8, 1, 1, palette.pink);
+  a.circle(12.5, 3.2, 1.3, palette.pink); // inner ear
+  a.set(15, 7, ink); // eye
+  a.set(19, 8, palette.pink); // nose
+  a.set(14, 9, palette.blush);
+  a.ellipse(7, 10, 4, 1.5, light(fur, 0.35), onlyOn(fur)); // belly
+  a.line(0, 3, 0, 6, palette.pink).set(1, 7, palette.pink); // tail
+  a.rect(5, 12, 2, 1, palette.pink).rect(11, 12, 2, 1, palette.pink); // feet
   return a;
 }
 
@@ -673,11 +689,115 @@ export function drawMouseHole(): PixelArt {
 
 /** A butterfly, 11×8; `open` spreads its wings. */
 export function drawButterfly(color: number, open = true): PixelArt {
-  const a = new PixelArt(11, 8, 1);
-  if (open) a.ellipse(2.5, 2.5, 2.5, 2.5, color).ellipse(8.5, 2.5, 2.5, 2.5, color).ellipse(3, 6, 2, 1.6, color).ellipse(8, 6, 2, 1.6, color);
-  else a.ellipse(3.5, 3, 1.5, 3, color).ellipse(7.5, 3, 1.5, 3, color);
+  const a = new PixelArt(19, 15, 1);
+  if (open) {
+    a.ellipse(4.5, 5, 4.5, 4.5, color).ellipse(14.5, 5, 4.5, 4.5, color); // upper wings
+    a.ellipse(5.5, 11, 3.5, 3, color).ellipse(13.5, 11, 3.5, 3, color); // lower wings
+  } else {
+    a.ellipse(6.5, 7, 2.5, 6, color).ellipse(12.5, 7, 2.5, 6, color);
+  }
+  a.rect(9, 3, 1, 11, ink); // body
   a.outline();
-  a.rect(5, 1, 1, 7, ink);
-  if (open) a.set(2, 2, white).set(8, 2, white);
+  a.line(9, 3, 7, 0, ink).line(9, 3, 11, 0, ink); // antennae
+  if (open) {
+    a.circle(4.5, 5, 1.8, light(color, 0.55), onlyOn(color)).circle(14.5, 5, 1.8, light(color, 0.55), onlyOn(color));
+    a.set(3, 3, white).set(13, 3, white);
+  } else a.rect(6, 4, 1, 4, light(color, 0.45), onlyOn(color)).rect(12, 4, 1, 4, light(color, 0.45), onlyOn(color));
+  return a;
+}
+
+// --- Wish icons, drawn small for the thought bubble (shown at the bubble's own pixel size)
+
+export function drawWishIcon(kind: "bath" | "sleep" | "slide" | "dance" | "vacation"): PixelArt {
+  const a = new PixelArt(18, 15, 1);
+  if (kind === "bath") {
+    const foam = 0xf6fbff;
+    a.circle(5, 4.5, 2.6, foam).circle(9, 3, 3, foam).circle(13, 4.5, 2.6, foam); // bubbles
+    a.rect(1, 6, 16, 5, palette.paper).ellipse(9, 10, 8, 3.5, palette.paper); // tub
+    a.rect(3, 13, 2, 2, palette.lemon).rect(13, 13, 2, 2, palette.lemon); // feet
+    a.outline();
+    a.rect(1, 6, 16, 1, ink); // rim
+    a.rect(2, 9, 14, 1, palette.pink, onlyOn(palette.paper));
+    a.set(8, 1, white).set(4, 3, white).set(12, 3, white);
+    a.set(9, 3, light(palette.sky, 0.6)).set(5, 5, light(palette.sky, 0.6));
+  } else if (kind === "sleep") {
+    a.rect(0, 2, 3, 13, palette.pink); // headboard
+    a.rect(15, 7, 3, 8, palette.pink); // footboard
+    a.rect(3, 8, 12, 4, palette.lavender); // blanket
+    a.roundRect(3, 5, 5, 3, 1, white); // pillow
+    a.rect(3, 12, 12, 1, palette.pink);
+    a.outline();
+    a.rect(1, 3, 1, 3, light(palette.pink, 0.4));
+    a.rect(9, 9, 1, 1, palette.pink).rect(12, 10, 1, 1, palette.pink);
+  } else if (kind === "slide") {
+    a.rect(1, 1, 3, 14, palette.sky); // ladder
+    a.rect(1, 1, 6, 2, palette.lemon); // top
+    a.poly([[5, 1], [8, 1], [17.5, 12.5], [17.5, 15], [14.5, 15], [5, 4]], palette.pink); // slide
+    a.outline();
+    for (let y = 5; y < 15; y += 3) a.rect(2, y, 1, 1, ink);
+    a.line(7, 2, 16, 12, light(palette.pink, 0.5));
+  } else if (kind === "dance") {
+    a.roundRect(1, 4, 16, 10, 2, 0xff9a6b); // radio
+    a.line(13, 4, 16, 0, ink); // antenna
+    a.outline();
+    a.circle(6, 9, 3, dark(0xff9a6b, 0.25)); // speaker
+    a.rect(11, 6, 4, 2, palette.lemon); // dial
+    a.rect(12, 10, 2, 2, white);
+  } else {
+    a.roundRect(5, 0, 8, 4, 1, ink); // handle
+    a.roundRect(1, 3, 16, 12, 2, palette.lavender); // suitcase
+    a.outline();
+    a.rect(6, 1, 6, 2, palette.paper); // inside of the handle
+    a.rect(1, 7, 16, 1, dark(palette.lavender, 0.25)).rect(5, 3, 1, 12, dark(palette.lavender, 0.25)).rect(12, 3, 1, 12, dark(palette.lavender, 0.25));
+    a.circle(9, 11, 1.6, palette.pink); // sticker
+  }
+  return a;
+}
+
+// --- Bathtub, sized for the doll house (same look as the Spa's, at half the pixels)
+
+export const HOUSE_TUB_W = 56;
+/** Rim top in the front art, and the front's height below it. */
+export const HOUSE_TUB_FOAM = 4;
+export const HOUSE_TUB_H = 20;
+
+export function drawHouseTubBack(): PixelArt {
+  const W = HOUSE_TUB_W;
+  const a = new PixelArt(W, 10, 1);
+  a.ellipse(W / 2, 5.5, W / 2 - 1, 4.5, 0xd6cdee);
+  a.outline();
+  a.ellipse(W / 2, 7, W / 2 - 4, 2.8, 0xa8dcff, onlyOn(0xd6cdee));
+  a.rect(W / 2 - 11, 7, 8, 1, 0xd8f0ff, onlyOn(0xa8dcff));
+  return a;
+}
+
+export function drawHouseTubFront(): PixelArt {
+  const W = HOUSE_TUB_W;
+  const top = HOUSE_TUB_FOAM;
+  const a = new PixelArt(W, top + HOUSE_TUB_H, 1);
+  const body = palette.paper;
+  const shade = 0xe4dcf4;
+  const feet = palette.lemon;
+  a.ellipse(9, top + 17, 3, 2.5, feet).ellipse(W - 9, top + 17, 3, 2.5, feet); // feet
+  a.rect(3, top + 2, W - 6, 8, body); // body
+  a.ellipse(W / 2, top + 8.5, W / 2 - 3, 7, body);
+  a.roundRect(1, top, W - 2, 4, 1, body); // rim
+  a.outline();
+  a.ellipse(W / 2 + 2, top + 10, W / 2 - 5, 6.5, shade, onlyOn(body));
+  a.ellipse(W / 2 - 1, top + 8.5, W / 2 - 6, 6, body, onlyOn(shade));
+  a.rect(2, top + 4, W - 4, 1, ink, onlyOn(body, shade)); // rim edge
+  a.rect(3, top + 1, W - 8, 1, white, onlyOn(body));
+  a.rect(3, top + 7, W - 6, 2, palette.pink, onlyOn(body, shade)); // pink band
+  a.rect(3, top + 9, W - 6, 1, palette.pinkDark, onlyOn(body, shade));
+  // Foam on the sides of the rim; the middle stays clear for the chin.
+  const foam = new PixelArt(W, top + HOUSE_TUB_H, 1);
+  const blobs: [number, number, number][] = [
+    [3, 3, 2], [6, 2, 2.4], [9.5, 3, 2], [13, 2, 1.8], [16, 3.2, 1.5],
+    [W - 3, 3, 2], [W - 6, 2, 2.4], [W - 9.5, 3, 2], [W - 13, 2, 1.8], [W - 16, 3.2, 1.5],
+  ];
+  for (const [x, y, r] of blobs) foam.circle(x, y, r, 0xf6fbff);
+  foam.outline(0x9fcdee);
+  for (const [x, y, r] of blobs) if (r >= 2) foam.set(Math.round(x - r / 2), Math.round(y - r / 2), white);
+  a.stamp(foam);
   return a;
 }

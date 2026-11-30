@@ -139,7 +139,7 @@ tappable(patch, () => gardenPortal());
 export const puffTex = tex(drawPuff());
 tappable(stove, () => {
   boing(stove);
-  for (let i = 0; i < 5; i++) setTimeout(() => floatSprite(puffTex, stove.x + rand(-12, 12), stove.y - 34 * F, F * 0.8), i * 120);
+  for (let i = 0; i < 5; i++) setTimeout(() => floatSprite(puffTex, stove.x + rand(-12, 12), stove.y - 34 * F, F), i * 120);
   [262, 330, 262].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.05, type: "sine", volume: 0.1 }), i * 90));
   cafePortal();
 });

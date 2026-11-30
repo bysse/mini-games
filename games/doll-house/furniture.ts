@@ -1,10 +1,9 @@
 import { Container, Rectangle, Sprite } from "pixi.js";
 import { tone } from "@shared/sound";
 import { palette } from "@shared/theme";
-import { drawTubBack, drawTubFront, TUB_FOAM, TUB_W } from "../critter-spa/art";
 import { drawEgg, drawNestBack, drawNestFront, eggFor } from "../egg-hatchery/art";
 import { drawPatch } from "../garden/art";
-import { A, BED_TOP, drawBall, drawBed, drawBlocks, drawCake, drawCeilingLamp, drawFloorLamp, drawFridge, drawGate, drawNightLight, drawPlant, drawRadio, drawSlide, drawSofa, drawStove, drawTable, drawToyBox, drawVanity, F, HOUSE_X, roomDesign, ROOMS, SOFA_SEAT, standY } from "./art";
+import { A, BED_TOP, C, drawHouseTubBack, drawHouseTubFront, HOUSE_TUB_FOAM, HOUSE_TUB_H, HOUSE_TUB_W, drawBall, drawBed, drawBlocks, drawCake, drawCeilingLamp, drawFloorLamp, drawFridge, drawGate, drawNightLight, drawPlant, drawRadio, drawSlide, drawSofa, drawStove, drawTable, drawToyBox, drawVanity, F, HOUSE_X, roomDesign, ROOMS, SOFA_SEAT, standY } from "./art";
 import { GROUND_Y, ROOM_COUNT, boing, furnBack, furnFront, glowMask, glows, night, place, rx, ry, state, tappable, tex } from "./scene";
 
 /** Furniture in the six rooms, the lamps and the lighting. */
@@ -42,7 +41,8 @@ export const nf = new Sprite(tex(drawNestFront()));
 nf.anchor.set(0.5);
 nf.y = -1;
 nestEgg.addChild(nb, egg, nf);
-nestEgg.scale.set(F * 0.75);
+// The egg is Egg Hatchery art at critter resolution, so it shows at the critters' pixel size.
+nestEgg.scale.set(C);
 nestEgg.position.set(rx(1, 0.3), FLOOR(1) - 8);
 furnBack.addChild(nestEgg);
 export const blocks = place(tex(drawBlocks()), rx(1, 0.82), FLOOR(1), F);
@@ -62,7 +62,7 @@ export const fridgeOpen = tex(drawFridge(true));
 export const fridge = place(fridgeClosed, rx(3, 0.12), FLOOR(3), F);
 export const stove = place(tex(drawStove()), rx(3, 0.36), FLOOR(3), F);
 export const table = place(tex(drawTable()), rx(3, 0.74), FLOOR(3), F);
-export const cake = place(tex(drawCake()), table.x, table.y - 18 * F + 4, F * 0.9);
+export const cake = place(tex(drawCake()), table.x, table.y - 18 * F + 4, F);
 export const kitchenLamp = place(tex(drawCeilingLamp(palette.lemon)), rx(3, 0.72), roomDesign(3).y, F, furnBack, 0);
 lamp(3, kitchenLamp, kitchenLamp.x, kitchenLamp.y + 17 * F);
 
@@ -72,16 +72,17 @@ export const toyClosed = tex(drawToyBox(false));
 export const toyOpen = tex(drawToyBox(true));
 export const toyBox = place(toyClosed, rx(4, 0.765), FLOOR(4), F);
 export const ball = place(tex(drawBall()), rx(4, 0.58), FLOOR(4), F);
-export const plant = place(tex(drawPlant()), rx(4, 0.935), FLOOR(4), F * 0.8);
+export const plant = place(tex(drawPlant()), rx(4, 0.935), FLOOR(4), F);
 export const playLamp = place(tex(drawCeilingLamp(palette.lavender)), rx(4, 0.62), roomDesign(4).y, F, furnBack, 0);
 lamp(4, playLamp, playLamp.x, playLamp.y + 17 * F);
 
-// 5 Bathroom: tub (shared art with the Spa), ceiling lamp.
-export const TUB_SCALE = F * 0.5;
+// 5 Bathroom: tub (the Spa's tub, drawn at doll-house size), ceiling lamp.
+export const TUB_SCALE = F;
 export const TUB_X = rx(5, 0.52);
-export const tubFront = place(tex(drawTubFront()), TUB_X, FLOOR(5), TUB_SCALE, furnFront);
-export const tubTop = FLOOR(5) - (TUB_FOAM + 40) * TUB_SCALE;
-export const tubBack = place(tex(drawTubBack()), TUB_X, tubTop + 14 * TUB_SCALE, TUB_SCALE);
+export const tubFront = place(tex(drawHouseTubFront()), TUB_X, FLOOR(5), F, furnFront);
+/** Top of the tub front art (its foam), below the 1 px outline margin. */
+export const tubTop = FLOOR(5) - (HOUSE_TUB_FOAM + HOUSE_TUB_H + 1) * F;
+export const tubBack = place(tex(drawHouseTubBack()), TUB_X, tubTop + 8 * F, F);
 export const bathLamp = place(tex(drawCeilingLamp()), rx(5, 0.14), roomDesign(5).y, F, furnBack, 0);
 lamp(5, bathLamp, bathLamp.x, bathLamp.y + 17 * F);
 // Garden: a gate on the lawn left of the house leads to Way Home.
@@ -95,7 +96,7 @@ export const patch = place(tex(drawPatch()), HOUSE_X + 200 * A + 34, GROUND_Y + 
 // The tub front is drawn in front of critters but must not steal their touches;
 // the tub back (behind critters) takes taps for the whole tub instead.
 tubFront.eventMode = "none";
-tubBack.hitArea = new Rectangle(-TUB_W / 2, -14, TUB_W, 62);
+tubBack.hitArea = new Rectangle(-HOUSE_TUB_W / 2, -7, HOUSE_TUB_W, 31);
 
 // --- Lighting
 

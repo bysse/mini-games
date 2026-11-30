@@ -11,8 +11,7 @@ import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { toast } from "@shared/ui";
-import { TUB_W } from "../critter-spa/art";
-import { C, F, HOUSE_X, roomDesign, SLIDE_END, SLIDE_TOP } from "./art";
+import { C, F, HOUSE_TUB_W, HOUSE_X, roomDesign, SLIDE_END, SLIDE_TOP } from "./art";
 import { GAME_ID, GROUND_Y, HOUSE_R, ROOM_COUNT, SNOWMAN_X, boing, critterLayer, critters, dragging, floatSprite, fx, game, inBox, noteTex, roomAt, rx, state, tappable, text, toRoot, toWorld, ui, winter, zTex } from "./scene";
 import type { XY } from "./scene";
 import { BED_STAND, S, SOFA_STAND, TUB_SCALE, TUB_X, ball, bed, cake, fridge, fridgeClosed, fridgeOpen, gate, patch, radio, slide, sofa, stove, table, toyBox, tubBack, tubFront, tubTop, vanity } from "./furniture";
@@ -191,7 +190,7 @@ export const margin = (room: number) => (C * 26) / roomDesign(room).w;
 /** The tub front hides anyone standing behind it, so the bathroom floor there is off-limits. */
 export const tubSpan = () => {
   const r = roomDesign(5);
-  const half = (TUB_W * TUB_SCALE) / 2 + C * 14;
+  const half = (HOUSE_TUB_W * TUB_SCALE) / 2 + C * 14;
   return [(TUB_X - half - r.x) / r.w, (TUB_X + half - r.x) / r.w] as const;
 };
 export function clampFx(room: number, f: number, spot: Spot = "floor"): number {
@@ -490,7 +489,7 @@ export function tickRadio(dt: number) {
   playMusic(station === "dance" ? "dance" : state.isNight ? "night" : "calm");
   if ((radioNote -= dt) > 0 || state.dancing > 0) return;
   radioNote = station === "dance" ? rand(1, 2) : rand(3, 6);
-  floatSprite(noteTex, radio.x + rand(-10, 16), radio.y - 32 * F, F * 0.8);
+  floatSprite(noteTex, radio.x + rand(-10, 16), radio.y - 32 * F, F);
 }
 
 export let beat = 0;
@@ -521,7 +520,7 @@ export function tickCritters(dt: number) {
   zTimer -= dt;
   if (zTimer <= 0) {
     zTimer = 1.1;
-    for (const c of critters) if (c.sleeping) floatSprite(zTex, c.sprite.x + 24, c.sprite.y - 30, F * 0.9);
+    for (const c of critters) if (c.sleeping) floatSprite(zTex, c.sprite.x + 24, c.sprite.y - 30, F);
   }
 }
 

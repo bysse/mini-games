@@ -12,7 +12,7 @@ import { C, drawBall, F } from "./art";
 import { critters, dragging, fx, state, tex } from "./scene";
 import { type Critter, isFree, YARD } from "./critters";
 
-const ballTex = tex(drawBall());
+const ballTex = tex(drawBall(true));
 /** Two critters this far apart (or closer) can play catch. */
 const CATCH_DIST = 240;
 
@@ -25,7 +25,7 @@ const head = (c: Critter) => ({ x: c.sprite.x, y: c.sprite.y - 22 * C });
 function makeBall(): Sprite {
   const b = new Sprite(ballTex);
   b.anchor.set(0.5);
-  b.scale.set(F * 0.7);
+  b.scale.set(F);
   fx.addChild(b);
   return b;
 }

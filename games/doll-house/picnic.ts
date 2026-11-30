@@ -41,8 +41,8 @@ export const picnicBasket = new Sprite(tex(drawBasket()));
 picnicBasket.anchor.set(0.5, 1);
 export const peek = new Container();
 picnic.addChild(peek, picnicBasket);
-picnic.scale.set(F * 0.8);
-picnic.position.set(HOUSE_X + 200 * A - 22, GROUND_Y + 12);
+picnic.scale.set(F);
+picnic.position.set(HOUSE_X + 200 * A - 62, GROUND_Y + 12); // by the corner, clear of the garden patch
 furnFront.addChild(picnic);
 tappable(picnic, () => startParty());
 
@@ -69,7 +69,7 @@ export function produceTex(k: PlantKind): Texture {
 export const VASE_KEY = `${GAME_ID}:vase`;
 export let vaseFlowers = load<string[]>(VASE_KEY, []);
 if (!Array.isArray(vaseFlowers)) vaseFlowers = [];
-export const vase = place(tex(drawVase(vaseFlowers)), table.x + 34, table.y - 18 * F + 4, F * 0.9);
+export const vase = place(tex(drawVase(vaseFlowers)), table.x + 34, table.y - 18 * F + 4, F);
 export function refreshVase() {
   vase.visible = vaseFlowers.length > 0;
   if (vase.visible) vase.texture = tex(drawVase(vaseFlowers));
@@ -84,7 +84,7 @@ export interface PartyFood {
 }
 export let partyFoods: PartyFood[] = [];
 export let partyBits: Container[] = [];
-export const BLANKET_SCALE = F * 1.1;
+export const BLANKET_SCALE = F;
 export const FOOD_SCALE = F;
 
 export function partySpot(i: number, n: number): XY {
@@ -94,7 +94,7 @@ export function partySpot(i: number, n: number): XY {
   const j = row ? i - back : i;
   const inRow = row ? n - back : back;
   const spread = Math.min(110, 680 / Math.max(1, inRow));
-  const half = (36 * BLANKET_SCALE) / 2;
+  const half = (40 * BLANKET_SCALE) / 2;
   // The front row stands clear of the blanket's edge so their heads don't hide the food.
   const feet = row === 0 ? BLANKET_Y - half + 6 : BLANKET_Y + half + 100;
   return { x: PARTY_CX + (j - (inRow - 1) / 2) * spread, y: feet - CENTER_ABOVE_FEET };

@@ -72,7 +72,7 @@ export function drawPaw(): PixelArt {
 
 /** Empty or filled heart slot for the score at the top, 11×10. */
 export function drawHeartSlot(filled: boolean): PixelArt {
-  const a = new PixelArt(11, 10);
+  const a = new PixelArt(11, 10, 1);
   a.circle(3, 3, 2.6, filled ? palette.pink : palette.paper);
   a.circle(7, 3, 2.6, filled ? palette.pink : palette.paper);
   a.poly([[0.5, 4], [10.5, 4], [5.5, 9.5]], filled ? palette.pink : palette.paper);
@@ -83,7 +83,7 @@ export function drawHeartSlot(filled: boolean): PixelArt {
 
 /** Level marker dot, 7×7. */
 export function drawDot(color: number): PixelArt {
-  const a = new PixelArt(7, 7);
+  const a = new PixelArt(7, 7, 1);
   a.circle(3.5, 3.5, 3, color);
   a.outline();
   return a;

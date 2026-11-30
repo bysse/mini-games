@@ -21,7 +21,7 @@ export function drawPostcards() {
     .forEach((pc, i) => {
       const s = new Sprite(tex(drawPostcardMini(pc.dest)));
       s.anchor.set(0.5);
-      s.scale.set(F * 0.9);
+      s.scale.set(F);
       s.position.set(fridge.x + (i - 1) * 9, fridge.y - 32 * F + i * 4 * F);
       s.rotation = (i - 1) * 0.15;
       tappable(s, () => showPostcard(pc));
@@ -65,7 +65,7 @@ export function showPostcard(pc: Postcard) {
 export const MAILBOX_X = HOUSE_X - 122;
 export const mailboxDown = tex(drawMailbox(false));
 export const mailboxUp = tex(drawMailbox(true));
-export const mailbox = place(mailboxDown, MAILBOX_X, GROUND_Y + 12, F * 1.3);
+export const mailbox = place(mailboxDown, MAILBOX_X, GROUND_Y + 12, F);
 export let mailUp = false;
 export let mailTime = 0;
 

@@ -98,7 +98,7 @@ if (state.isNight) for (const l of lamps) l.on = true;
 // nursery and twinkling lights along the roof.
 
 if (winter) {
-  const snowman = place(tex(drawSnowman()), SNOWMAN_X, GROUND_Y + 14, F * 1.3);
+  const snowman = place(tex(drawSnowman()), SNOWMAN_X, GROUND_Y + 14, F);
   tappable(snowman, () => {
     boing(snowman);
     sparkleBurst(fx, snowman.x, snowman.y - snowman.height * 0.6, { count: 6, dist: 40, colors: [0xffffff, palette.sky], scale: 2.2 });

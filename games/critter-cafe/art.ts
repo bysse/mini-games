@@ -31,7 +31,7 @@ export interface Ingredient {
 // --- Sandwich
 
 function bunBottom(): PixelArt {
-  const a = new PixelArt(40, 9);
+  const a = new PixelArt(40, 9, 1);
   a.roundRect(1, 0, 38, 8, 3, bun);
   a.outline();
   a.rect(2, 1, 36, 1, light(bun, 0.4));
@@ -40,7 +40,7 @@ function bunBottom(): PixelArt {
 }
 
 function bunTop(): PixelArt {
-  const a = new PixelArt(40, 15);
+  const a = new PixelArt(40, 15, 1);
   a.ellipse(20, 13, 19, 13, bun);
   const top = a.filter((_x, y) => y <= 13);
   top.outline();
@@ -51,7 +51,7 @@ function bunTop(): PixelArt {
 }
 
 function lettuce(): PixelArt {
-  const a = new PixelArt(44, 7);
+  const a = new PixelArt(44, 7, 1);
   a.rect(1, 2, 42, 3, green);
   for (let x = 2; x < 43; x += 5) a.circle(x, 4.5, 2.2, green);
   a.outline();
@@ -60,7 +60,7 @@ function lettuce(): PixelArt {
 }
 
 function cheese(): PixelArt {
-  const a = new PixelArt(42, 8);
+  const a = new PixelArt(42, 8, 1);
   const c = 0xffd54a;
   a.rect(1, 0, 40, 3, c);
   a.poly([[8, 2], [14, 2], [11, 7]], c).poly([[26, 2], [33, 2], [29.5, 7]], c);
@@ -70,7 +70,7 @@ function cheese(): PixelArt {
 }
 
 function tomato(): PixelArt {
-  const a = new PixelArt(40, 6);
+  const a = new PixelArt(40, 6, 1);
   for (const x of [7, 20, 33]) a.ellipse(x, 3, 6.5, 2.6, red);
   a.outline();
   for (const x of [7, 20, 33]) a.set(x - 2, 2, light(red, 0.5)).set(x + 2, 3, 0xffd0d6);
@@ -78,7 +78,7 @@ function tomato(): PixelArt {
 }
 
 function ham(): PixelArt {
-  const a = new PixelArt(42, 6);
+  const a = new PixelArt(42, 6, 1);
   const c = 0xffa6b8;
   a.roundRect(1, 1, 40, 4, 2, c);
   a.outline();
@@ -87,7 +87,7 @@ function ham(): PixelArt {
 }
 
 function cucumber(): PixelArt {
-  const a = new PixelArt(40, 6);
+  const a = new PixelArt(40, 6, 1);
   const c = 0x5fbf6f;
   for (const x of [6, 15, 24, 33]) a.ellipse(x, 3, 4.5, 2.4, c);
   a.outline();
@@ -99,7 +99,7 @@ function cucumber(): PixelArt {
 
 function cakeLayer(color: number): () => PixelArt {
   return () => {
-    const a = new PixelArt(40, 10);
+    const a = new PixelArt(40, 10, 1);
     a.rect(1, 0, 38, 10, color);
     a.outline();
     a.rect(2, 1, 36, 1, light(color, 0.35));
@@ -109,7 +109,7 @@ function cakeLayer(color: number): () => PixelArt {
 }
 
 function cream(): PixelArt {
-  const a = new PixelArt(42, 6);
+  const a = new PixelArt(42, 6, 1);
   a.rect(1, 1, 40, 3, white);
   for (let x = 3; x < 41; x += 6) a.circle(x, 4, 2, white);
   a.outline();
@@ -117,7 +117,7 @@ function cream(): PixelArt {
 }
 
 function jam(): PixelArt {
-  const a = new PixelArt(40, 5);
+  const a = new PixelArt(40, 5, 1);
   const c = 0xe0405e;
   a.rect(1, 0, 38, 3, c);
   a.circle(10, 3, 1.6, c).circle(27, 3.2, 1.8, c);
@@ -127,7 +127,7 @@ function jam(): PixelArt {
 }
 
 function strawberries(): PixelArt {
-  const a = new PixelArt(40, 8);
+  const a = new PixelArt(40, 8, 1);
   for (const x of [6, 15, 24, 33]) a.poly([[x - 4, 1], [x + 4, 1], [x, 7.5]], red);
   a.outline();
   for (const x of [6, 15, 24, 33]) {
@@ -139,7 +139,7 @@ function strawberries(): PixelArt {
 
 function frosting(color: number, deco: "cherry" | "sprinkles"): () => PixelArt {
   return () => {
-    const a = new PixelArt(42, 16);
+    const a = new PixelArt(42, 16, 1);
     a.roundRect(1, 7, 40, 5, 2, color);
     for (const x of [5, 13, 22, 31, 37]) a.rect(x, 11, 3, 2 + (x % 3), color);
     if (deco === "cherry") {
@@ -157,7 +157,7 @@ function frosting(color: number, deco: "cherry" | "sprinkles"): () => PixelArt {
 // --- Ice cream
 
 function cone(): PixelArt {
-  const a = new PixelArt(24, 26);
+  const a = new PixelArt(24, 26, 1);
   const c = 0xe8a95b;
   a.poly([[1, 1], [23, 1], [12, 25.5]], c);
   a.outline();
@@ -169,7 +169,7 @@ function cone(): PixelArt {
 
 function scoop(color: number): () => PixelArt {
   return () => {
-    const a = new PixelArt(28, 18);
+    const a = new PixelArt(28, 18, 1);
     a.ellipse(14, 9, 12.5, 8.5, color);
     for (const x of [4, 10, 17, 23]) a.circle(x, 15, 2.5, color);
     a.outline();
@@ -179,7 +179,7 @@ function scoop(color: number): () => PixelArt {
 }
 
 function cherry(): PixelArt {
-  const a = new PixelArt(12, 13);
+  const a = new PixelArt(12, 13, 1);
   a.circle(5.5, 8.5, 4, red);
   a.line(6, 4, 9, 0, dark(green, 0.2));
   a.outline();
@@ -188,7 +188,7 @@ function cherry(): PixelArt {
 }
 
 function whipped(): PixelArt {
-  const a = new PixelArt(20, 14);
+  const a = new PixelArt(20, 14, 1);
   a.ellipse(10, 11, 9, 3, white).ellipse(10, 7, 6.5, 3, white).ellipse(10, 3.5, 3.5, 2.5, white);
   a.outline();
   a.set(12, 1, palette.pink).set(6, 9, palette.sky).set(14, 6, palette.lemon);
@@ -226,7 +226,7 @@ export const byId = (id: string) => INGREDIENTS.find((i) => i.id === id)!;
 // --- Scene bits
 
 export function drawPlate(): PixelArt {
-  const a = new PixelArt(56, 8);
+  const a = new PixelArt(56, 8, 1);
   a.ellipse(28, 4, 27, 3.6, white);
   a.outline();
   a.ellipse(28, 3.5, 20, 1.8, light(palette.sky, 0.6));
@@ -235,7 +235,7 @@ export function drawPlate(): PixelArt {
 
 /** Tip jar, 26×30, with `fill` of 0..1 coins. */
 export function drawJar(fill: number): PixelArt {
-  const a = new PixelArt(26, 30);
+  const a = new PixelArt(26, 30, 1);
   a.roundRect(2, 5, 22, 25, 4, light(palette.sky, 0.7));
   a.rect(5, 1, 16, 5, palette.peach);
   a.outline();
@@ -251,12 +251,14 @@ export function drawJar(fill: number): PixelArt {
 
 /** Overview card icon: a cheerful layered sandwich-cake, 40×36. */
 export function drawCafeIcon(): PixelArt {
-  const a = new PixelArt(44, 40);
+  const a = new PixelArt(44, 40, 1);
   let y = 38;
   for (const id of ["bun-bottom", "cheese", "tomato", "lettuce", "bun-top"]) {
     const ing = byId(id);
     const l = ing.draw();
-    a.stamp(l, Math.round((44 - l.w) / 2), y + (ing.sink ?? 0) - l.h);
+    const w = l.w - 2 * l.margin;
+    const h = l.h - 2 * l.margin;
+    a.stamp(l, Math.round((44 - w) / 2), y + (ing.sink ?? 0) - h);
     y -= ing.rise;
   }
   return a;

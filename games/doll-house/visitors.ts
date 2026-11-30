@@ -58,7 +58,7 @@ async function bird() {
   const spot = roofAt(Math.random() < 0.5 ? rand(28, 78) : rand(122, 172));
   const fromLeft = spot.x < HOUSE_X + 100 * A;
   const start = { x: fromLeft ? HOUSE_X - 420 : HOUSE_R + 420, y: HOUSE_Y - 60 };
-  const B = F * 1.6;
+  const B = F;
   const s = sprite(birdTex[1], B);
   s.scale.x = fromLeft ? B : -B;
   let flying = true;
@@ -72,7 +72,7 @@ async function bird() {
     flying = true;
     animate(s, birdTex, 80, () => flying);
     tweet();
-    floatSprite(noteTex, s.x, s.y - 30, F * 0.8);
+    floatSprite(noteTex, s.x, s.y - 30, F);
     const dir = Math.random() < 0.5 ? -1 : 1;
     s.scale.x = dir * B;
     await fly({ x: s.x, y: s.y }, { x: s.x + dir * 600, y: s.y - 300 }, 1100);
@@ -101,7 +101,7 @@ async function bird() {
 }
 
 async function mouse() {
-  const s = sprite(mouseTex, F * 1.4);
+  const s = sprite(mouseTex, F);
   const home = { x: HOLE_X, y: FLOOR(3) - 2 };
   s.position.set(home.x, home.y);
   s.alpha = 0;
@@ -140,7 +140,7 @@ async function mouse() {
 async function butterfly() {
   const color = WING_COLORS[Math.floor(Math.random() * WING_COLORS.length)];
   const frames = [tex(drawButterfly(color, true)), tex(drawButterfly(color, false))];
-  const s = sprite(frames[0], F * 1.7, furnFront);
+  const s = sprite(frames[0], F, furnFront);
   s.anchor.set(0.5);
   let flying = true;
   let leaving = false;

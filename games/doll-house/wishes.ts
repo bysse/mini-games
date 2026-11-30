@@ -4,10 +4,9 @@ import { gameHref } from "@shared/nav";
 import { tone } from "@shared/sound";
 import { chirp } from "@shared/voice";
 import { ease, tween } from "@shared/tween";
-import { drawTubFront } from "../critter-spa/art";
 import { drawPackIcon } from "../pack-and-go/art";
 import { wantsVacations } from "@shared/vacation";
-import { C, drawBed, drawCake, drawRadio, drawSlide, drawThought, THOUGHT_CENTER } from "./art";
+import { C, drawCake, drawThought, drawWishIcon, THOUGHT_CENTER } from "./art";
 import { boing, critters, dragging, fx, state, tex } from "./scene";
 import { bed, cake, radio, slide, tubFront } from "./furniture";
 import { from, showPortal } from "./portals";
@@ -31,13 +30,13 @@ export const WISH_GAP = 60;
 export const WISH_LIFE = 40;
 export const thoughtTex = tex(drawThought());
 export const wishTargets: Record<WishKind, { room: number; thing: () => Sprite; icon: () => Texture }> = {
-  bath: { room: 5, thing: () => tubFront, icon: () => tex(drawTubFront()) },
-  sleep: { room: 0, thing: () => bed, icon: () => tex(drawBed()) },
+  bath: { room: 5, thing: () => tubFront, icon: () => tex(drawWishIcon("bath")) },
+  sleep: { room: 0, thing: () => bed, icon: () => tex(drawWishIcon("sleep")) },
   eat: { room: 3, thing: () => cake, icon: () => tex(drawCake()) },
-  slide: { room: 4, thing: () => slide, icon: () => tex(drawSlide()) },
-  dance: { room: 2, thing: () => radio, icon: () => tex(drawRadio()) },
+  slide: { room: 4, thing: () => slide, icon: () => tex(drawWishIcon("slide")) },
+  dance: { room: 2, thing: () => radio, icon: () => tex(drawWishIcon("dance")) },
   // Only when the house is full: granted by packing the suitcase in Pack & Go.
-  vacation: { room: -1, thing: () => bed, icon: () => tex(drawPackIcon()) },
+  vacation: { room: -1, thing: () => bed, icon: () => tex(drawWishIcon("vacation")) },
 };
 export let wish: Wish | null = null;
 export let wishTimer = 10; // seconds into a visit before the first wish: soon, kids are impatient
@@ -57,7 +56,7 @@ export function makeWish(forced?: { c?: Critter; kind?: WishKind }): boolean {
   cloud.anchor.set(0, 1);
   const icon = new Sprite(wishTargets[kind].icon());
   icon.anchor.set(0.5);
-  icon.scale.set(16 / Math.max(icon.texture.width, icon.texture.height));
+  // Icons are drawn at the bubble's own pixel size.
   icon.position.set(THOUGHT_CENTER[0], THOUGHT_CENTER[1] - thoughtTex.height);
   bubble.addChild(cloud, icon);
   bubble.eventMode = "static";
@@ -139,7 +138,7 @@ export function tickWish(dt: number) {
     w.age += dt;
     // Follows the critter, bobbing gently; grows in at first.
     const grow = ease.outBack(Math.min(1, w.age / 0.35));
-    w.bubble.scale.set(C * 1.1 * grow);
+    w.bubble.scale.set(C * grow);
     w.bubble.position.set(w.c.sprite.x + 7 * C, w.c.sprite.y - 21 * C + Math.sin(w.age * 2.5) * 4);
     if (w.age > WISH_LIFE || w.c.sprite.destroyed) endWish(false);
     return;

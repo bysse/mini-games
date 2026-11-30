@@ -82,6 +82,8 @@ games/<id>/art.ts       pixel art for the game
 
 Kawaii retro: pastel palette with a dark plum ink outline, chunky pixel panels with hard drop shadows, the *VT323* pixel font (readable for kids: clear digits and å ä ö), and characters with little faces and blush cheeks. All game art is drawn procedurally with `PixelArt` at roughly 24–48 px and shown at 2.5–7 design units per pixel (see `src/shared/critter.ts`, `games/*/art.ts`). Small hand-placed details use `PixelArt.grid()`. Use the shared effects (`floatHearts`, `sparkleBurst`, `pixelBurst`, `confettiRain`) so celebrations look the same everywhere.
 
+Keep one pixel size per kind of thing in a scene instead of scaling art to in-between sizes (mixed pixel sizes look off). In the Doll House: the house at `A`, furniture and everything else in the world at `F`, critters and what belongs to them (wish bubble, the egg) at `C`; draw new art at the size it should appear rather than scaling it. Give art that fills its canvas a 1 px outline margin (`new PixelArt(w, h, 1)`) so the outline isn't cut off at the edges.
+
 All text goes through `strings({ en, sv })`: the players are kids who read Swedish better than English, so keep words few and short.
 
 ## Adding a game

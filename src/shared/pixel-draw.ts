@@ -214,11 +214,18 @@ export class PixelArt {
 
   /** Paint another art's filled pixels on top of this one at (dx, dy). */
   stamp(other: PixelArt, dx = 0, dy = 0, mask?: Mask): this {
-    const m = other.margin;
+    // Canvas to canvas, so a stamped art keeps its outline even out in this one's margin.
+    const ox = dx - other.margin + this.margin;
+    const oy = dy - other.margin + this.margin;
     for (let y = 0; y < other.h; y++) {
       for (let x = 0; x < other.w; x++) {
         const c = other.at(x, y);
-        if (c !== EMPTY) this.set(x - m + dx, y - m + dy, c, mask);
+        const X = x + ox;
+        const Y = y + oy;
+        if (c === EMPTY || X < 0 || Y < 0 || X >= this.w || Y >= this.h) continue;
+        const i = Y * this.w + X;
+        if (mask && !mask(X - this.margin, Y - this.margin, this.px[i])) continue;
+        this.px[i] = c;
       }
     }
     return this;

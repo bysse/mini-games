@@ -159,7 +159,7 @@ export function drawPlant(kind: PlantKind, stage: number): PixelArt {
 // --- Bed: a plank box of soil, 44×18. Wet soil is darker with droplets.
 
 export function drawBed(wet: boolean): PixelArt {
-  const a = new PixelArt(44, 18);
+  const a = new PixelArt(44, 18, 1);
   a.rect(0, 4, 44, 14, plank);
   a.rect(3, 4, 38, 8, wet ? soilWet : soil);
   a.outline();
@@ -173,7 +173,7 @@ export function drawBed(wet: boolean): PixelArt {
 // --- Tools
 
 export function drawPacket(kind: PlantKind): PixelArt {
-  const a = new PixelArt(22, 26);
+  const a = new PixelArt(22, 26, 1);
   const c = { carrot: palette.peach, strawberry: palette.blush, sunflower: palette.lemon, tulip: palette.lavender, pumpkin: palette.mint }[kind];
   a.rect(1, 3, 20, 23, c);
   a.poly([[1, 3], [11, 0], [21, 3]], dark(c, 0.1));
@@ -205,7 +205,7 @@ export function drawDrop(): PixelArt {
 }
 
 export function drawBasket(): PixelArt {
-  const a = new PixelArt(36, 24);
+  const a = new PixelArt(36, 24, 1);
   a.ring(18, 12, 12, 2, plank);
   const b = a.filter((_x, y) => y < 12);
   b.poly([[2, 11], [34, 11], [30, 23], [6, 23]], plank);
@@ -217,13 +217,13 @@ export function drawBasket(): PixelArt {
 
 /** Small garden patch for the Doll House lawn, 34×30: a bed with a sunflower, a tulip and a carrot. */
 export function drawPatch(): PixelArt {
-  const a = new PixelArt(34, 30);
+  const a = new PixelArt(34, 30, 1);
   a.rect(9, 14, 2, 8, leaf).ellipse(6, 18, 3, 1.5, leaf);
   a.rect(23, 14, 1, 8, leaf).ellipse(26, 18, 3, 1.5, leaf);
   a.outline();
   a.stamp(drawProduce("sunflower"), 2, 0);
   a.stamp(drawProduce("tulip").filter((_x, y) => y < 11), 16, 4);
-  const bed = new PixelArt(34, 30);
+  const bed = new PixelArt(34, 30, 1);
   bed.rect(0, 20, 34, 10, plank);
   bed.rect(2, 20, 30, 4, soil);
   bed.outline();
