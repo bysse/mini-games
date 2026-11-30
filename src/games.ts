@@ -7,6 +7,7 @@ import { drawSpaIcon } from "../games/critter-spa/art";
 import { drawHouseIcon } from "../games/doll-house/art";
 import { drawWayHomeCard } from "../games/way-home/art";
 import { drawCafeIcon } from "../games/critter-cafe/art";
+import { drawBakeryIcon } from "../games/bakery/art";
 import { drawPatch } from "../games/garden/art";
 import type { Localized } from "./shared/i18n";
 import type { PixelColors } from "./shared/pixel-canvas";
@@ -129,6 +130,16 @@ export const games: GameInfo[] = [
     },
     icon: () => drawCafeIcon().toCanvas(),
     color: palette.peach,
+  },
+  {
+    id: "bakery",
+    title: { en: "Bakery", sv: "Bageriet" },
+    description: {
+      en: "Bake a cake and decorate it any way you like!",
+      sv: "Baka en tårta och dekorera den som du vill!",
+    },
+    icon: () => drawBakeryIcon().toCanvas(),
+    color: palette.pink,
   },
   {
     id: "garden",
