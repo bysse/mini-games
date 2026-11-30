@@ -144,8 +144,8 @@ function startLevel() {
     const j = Math.floor(Math.random() * (i + 1));
     [spots[i], spots[j]] = [spots[j], spots[i]];
   }
-  // Big mazes hide more treats.
-  hearts = spots.slice(0, cols * rows >= 120 ? 5 : 3).map((cell) => {
+  // At most three treats, even in big mazes, so collecting them never drags on.
+  hearts = spots.slice(0, 3).map((cell) => {
     const s = new Sprite(heartTexture());
     s.anchor.set(0.5);
     s.scale.set(HEART_SCALE());
