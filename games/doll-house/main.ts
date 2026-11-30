@@ -8,7 +8,7 @@
  *   portals    buttons that open the other games
  *   zoom       zooming into rooms, the arrows and the house button
  *   wishes     a critter now and then dreams of something
- *   critters   placing, dragging, dropping, friends, wandering, dancing
+ *   critters   placing, dragging, dropping, friends, wandering, the radio
  *   picnic     the garden harvest becomes a picnic on the lawn
  *   mail       postcards on the fridge and the mailbox
  *   seasons    sky, grass, weather, day/night and seasonal decorations
@@ -18,6 +18,7 @@
 import "@shared/base.css";
 import { Container, Sprite, Ticker } from "pixi.js";
 import { getCollection, type OwnedCritter } from "@shared/collection";
+import { musicMood } from "@shared/music";
 import { palette } from "@shared/theme";
 import { toast } from "@shared/ui";
 import { roomDesign, THOUGHT_CENTER } from "./art";
@@ -25,9 +26,9 @@ import { app, critters, state, text, ui, world } from "./scene";
 import { ball, bed, cake, drawLighting, fridge, gate, nestEgg, patch, radio, slide, sofa, stove, table, tickEgg, toyBox, tubBack, vanity } from "./furniture";
 import { nestPortal, tickPortal } from "./portals";
 import { updateZoomUi } from "./zoom";
-import { makeWish, tickWish, wish } from "./wishes";
+import { makeWish, thoughtTex, tickWish, wish } from "./wishes";
 import type { WishKind } from "./wishes";
-import { addCritterToHouse, places, savePlaces, startStroll, tickCritters, tickDance, tickFriends, tickWander, validPlace } from "./critters";
+import { addCritterToHouse, places, savePlaces, startStroll, tickCritters, tickRadio, tickDance, tickFriends, tickWander, validPlace } from "./critters";
 import { partyFoods, picnic, startParty, tickPicnic, vaseFlowers } from "./picnic";
 import { mailUp, mailbox, postcardLayer, tickMail } from "./mail";
 import { drawGround, tickSeason } from "./seasons";
@@ -68,6 +69,7 @@ app.ticker.add((ticker: Ticker) => {
   tickEgg(dt);
   tickPortal(dt);
   tickDance(dt);
+  tickRadio(dt);
 });
 
 // Positions on screen for automated browser tests (dev server only).
@@ -107,6 +109,9 @@ if (import.meta.env.DEV) {
       startStroll(c);
       return c.walk ? { to: c.walk.to, buddy: c.walk.buddy?.owned.id ?? null } : null;
     },
+    get music() {
+      return musicMood();
+    },
     yardPlay: () => (tickYard(0, true), yardBusy()),
     visit: (k: VisitorKind) => void visit(k),
     get yardBusy() {
@@ -120,7 +125,7 @@ if (import.meta.env.DEV) {
     get wishing() {
       if (!wish) return null;
       const b = wish.bubble;
-      return { id: wish.c.owned.id, kind: wish.kind, ...screen(b.x + THOUGHT_CENTER[0] * b.scale.x, b.y + (THOUGHT_CENTER[1] - 28) * b.scale.y) };
+      return { id: wish.c.owned.id, kind: wish.kind, ...screen(b.x + THOUGHT_CENTER[0] * b.scale.x, b.y + (THOUGHT_CENTER[1] - thoughtTex.height) * b.scale.y) };
     },
   };
 }

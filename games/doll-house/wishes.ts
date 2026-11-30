@@ -58,7 +58,7 @@ export function makeWish(forced?: { c?: Critter; kind?: WishKind }): boolean {
   const icon = new Sprite(wishTargets[kind].icon());
   icon.anchor.set(0.5);
   icon.scale.set(16 / Math.max(icon.texture.width, icon.texture.height));
-  icon.position.set(THOUGHT_CENTER[0], THOUGHT_CENTER[1] - 28);
+  icon.position.set(THOUGHT_CENTER[0], THOUGHT_CENTER[1] - thoughtTex.height);
   bubble.addChild(cloud, icon);
   bubble.eventMode = "static";
   bubble.cursor = "pointer";

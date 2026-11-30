@@ -141,7 +141,7 @@ export function drawHouse(): PixelArt {
 // --- Furniture (bottom-centred sprites)
 
 export function drawBed(): PixelArt {
-  const a = new PixelArt(50, 22);
+  const a = new PixelArt(50, 22, 1);
   a.roundRect(0, 2, 7, 20, 2, palette.pink); // headboard
   a.rect(44, 9, 6, 13, palette.pink); // footboard
   a.rect(5, 12, 40, 6, white); // mattress
@@ -159,7 +159,7 @@ export function drawBed(): PixelArt {
 export const BED_TOP = 11;
 
 export function drawVanity(): PixelArt {
-  const a = new PixelArt(26, 42);
+  const a = new PixelArt(26, 42, 1);
   a.ellipse(13, 11, 10, 11, palette.lemon);
   a.rect(1, 23, 24, 6, palette.pink);
   a.rect(3, 29, 3, 13, palette.pink).rect(20, 29, 3, 13, palette.pink);
@@ -172,7 +172,7 @@ export function drawVanity(): PixelArt {
 }
 
 export function drawFloorLamp(shade: number): PixelArt {
-  const a = new PixelArt(16, 40);
+  const a = new PixelArt(16, 40, 1);
   a.poly([[3, 1], [13, 1], [16, 11], [0, 11]], shade);
   a.rect(7, 11, 2, 25, wood);
   a.ellipse(8, 37.5, 6, 2.5, dark(wood, 0.2));
@@ -209,7 +209,7 @@ export function drawCeilingLamp(shade: number = palette.mint): PixelArt {
 }
 
 export function drawSofa(): PixelArt {
-  const a = new PixelArt(54, 26);
+  const a = new PixelArt(54, 26, 1);
   const c = palette.mint;
   a.roundRect(5, 1, 44, 14, 3, c); // back
   a.rect(2, 13, 50, 8, c); // seat
@@ -226,7 +226,7 @@ export function drawSofa(): PixelArt {
 export const SOFA_SEAT = 13;
 
 export function drawRadio(): PixelArt {
-  const a = new PixelArt(24, 32);
+  const a = new PixelArt(24, 32, 1);
   // side table
   a.rect(2, 16, 20, 3, wood);
   a.rect(4, 19, 2, 13, wood).rect(18, 19, 2, 13, wood);
@@ -242,7 +242,7 @@ export function drawRadio(): PixelArt {
 }
 
 export function drawBlocks(): PixelArt {
-  const a = new PixelArt(26, 22);
+  const a = new PixelArt(26, 22, 1);
   a.rect(1, 11, 11, 11, palette.pink);
   a.rect(13, 11, 11, 11, palette.sky);
   a.rect(7, 0, 11, 11, palette.mint);
@@ -257,7 +257,7 @@ export function drawBlocks(): PixelArt {
 }
 
 export function drawPlant(): PixelArt {
-  const a = new PixelArt(18, 30);
+  const a = new PixelArt(18, 30, 1);
   a.ellipse(6, 10, 4, 8, palette.mint);
   a.ellipse(12, 9, 4, 8, palette.mint);
   a.ellipse(9, 6, 3.5, 7, mix(palette.mint, 0x5fbf8f, 0.4));
@@ -270,7 +270,7 @@ export function drawPlant(): PixelArt {
 // --- UI icons
 
 export function drawSun(): PixelArt {
-  const a = new PixelArt(26, 26);
+  const a = new PixelArt(26, 26, 1);
   for (let i = 0; i < 8; i++) {
     const ang = (i / 8) * Math.PI * 2;
     a.line(13 + Math.cos(ang) * 8, 13 + Math.sin(ang) * 8, 13 + Math.cos(ang) * 12, 13 + Math.sin(ang) * 12, palette.lemon);
@@ -300,7 +300,7 @@ export function drawGoArrow(): PixelArt {
 }
 
 export function drawNote(): PixelArt {
-  const a = new PixelArt(10, 12);
+  const a = new PixelArt(10, 12, 1);
   a.ellipse(3, 9, 3, 2.2, palette.lavender);
   a.rect(5, 1, 1, 8, palette.lavender);
   a.rect(5, 1, 4, 2, palette.lavender);
@@ -334,7 +334,7 @@ export function drawHouseIcon(): PixelArt {
 // --- Kitchen
 
 export function drawFridge(open = false): PixelArt {
-  const a = new PixelArt(22, 38);
+  const a = new PixelArt(22, 38, 1);
   const c = 0xf4f7ff;
   a.roundRect(1, 0, 20, 38, 3, c);
   a.outline();
@@ -358,7 +358,7 @@ export function drawFridge(open = false): PixelArt {
 }
 
 export function drawStove(): PixelArt {
-  const a = new PixelArt(24, 34);
+  const a = new PixelArt(24, 34, 1);
   const c = palette.pink;
   // pot
   a.roundRect(5, 0, 14, 9, 2, palette.sky);
@@ -375,7 +375,7 @@ export function drawStove(): PixelArt {
 }
 
 export function drawTable(): PixelArt {
-  const a = new PixelArt(34, 18);
+  const a = new PixelArt(34, 18, 1);
   a.rect(0, 0, 34, 4, palette.lemon);
   a.rect(3, 4, 3, 14, wood).rect(28, 4, 3, 14, wood);
   a.outline();
@@ -384,7 +384,7 @@ export function drawTable(): PixelArt {
 }
 
 export function drawCake(): PixelArt {
-  const a = new PixelArt(14, 14);
+  const a = new PixelArt(14, 14, 1);
   a.rect(1, 6, 12, 8, palette.pink);
   a.rect(1, 6, 12, 3, 0xffffff);
   a.rect(6, 1, 2, 5, palette.sky);
@@ -397,7 +397,7 @@ export function drawCake(): PixelArt {
 // --- Playroom
 
 export function drawSlide(): PixelArt {
-  const a = new PixelArt(44, 34);
+  const a = new PixelArt(44, 34, 1);
   // ladder
   a.rect(2, 4, 3, 30, palette.sky).rect(10, 4, 3, 30, palette.sky);
   for (let y = 8; y < 32; y += 6) a.rect(2, y, 11, 2, palette.sky);
@@ -408,9 +408,9 @@ export function drawSlide(): PixelArt {
   a.line(16, 4, 40, 30, light(palette.pink, 0.5));
   return a;
 }
-/** Slide start (top) and end (bottom) in art pixels from the slide's bottom-centre. */
-export const SLIDE_TOP: [number, number] = [-14, -32];
-export const SLIDE_END: [number, number] = [20, -2];
+/** Slide start (top) and end (bottom) in art pixels from the slide's bottom-centre (below its 1 px outline margin). */
+export const SLIDE_TOP: [number, number] = [-14, -33];
+export const SLIDE_END: [number, number] = [20, -3];
 
 export function drawBall(): PixelArt {
   const a = new PixelArt(14, 14);
@@ -438,7 +438,7 @@ export function drawArrowIcon(): PixelArt {
 
 /** Toy box for the playroom, 26×22; open shows a bubble wand and cards peeking out. */
 export function drawToyBox(open = false): PixelArt {
-  const a = new PixelArt(26, 22);
+  const a = new PixelArt(26, 22, 1);
   const body = palette.peach;
   const lid = palette.pink;
   if (open) {
@@ -476,7 +476,7 @@ export function drawCards(): PixelArt {
 
 /** Thought bubble for a critter's wish, 32×28; the tail points down-left. */
 export function drawThought(): PixelArt {
-  const a = new PixelArt(32, 28);
+  const a = new PixelArt(32, 28, 1);
   a.ellipse(18, 11.5, 13.5, 10.5, white);
   a.circle(6.5, 22.5, 2.6, white);
   a.circle(2.5, 26, 1.6, white);
@@ -485,13 +485,13 @@ export function drawThought(): PixelArt {
   return a;
 }
 /** Centre of the thought bubble's cloud, in art pixels. */
-export const THOUGHT_CENTER: [number, number] = [18, 11.5];
+export const THOUGHT_CENTER: [number, number] = [19, 12.5]; // canvas pixels, margin included
 
 // --- Garden
 
 /** Garden gate with a leafy arch, 30×34; open swings the pickets aside. */
 export function drawGate(open = false): PixelArt {
-  const a = new PixelArt(30, 34);
+  const a = new PixelArt(30, 34, 1);
   const leaf = 0x7fd39b;
   // Arch of leaves over two posts.
   a.ellipse(15, 10, 14.5, 9.5, leaf);
@@ -516,7 +516,7 @@ export function drawGate(open = false): PixelArt {
 
 /** Checked picnic blanket, 100×36, seen from the front at a slant. */
 export function drawBlanket(): PixelArt {
-  const a = new PixelArt(100, 36);
+  const a = new PixelArt(100, 36, 1);
   a.poly([[10, 0], [90, 0], [99, 33], [1, 33]], palette.pink);
   a.outline();
   const on = onlyOn(palette.pink);
@@ -561,7 +561,7 @@ export function drawVase(flowers: readonly string[]): PixelArt {
 
 /** Tiny postcard for the fridge door, 12×9: a picture strip of the trip and a stamp. */
 export function drawPostcardMini(dest: "beach" | "snow" | "camping"): PixelArt {
-  const a = new PixelArt(12, 9);
+  const a = new PixelArt(12, 9, 1);
   a.rect(0, 0, 12, 9, white);
   a.outline();
   const [sky, ground] = { beach: [palette.sky, 0xf2c46a], snow: [light(palette.sky, 0.4), white], camping: [light(palette.mint, 0.3), 0x6fbf7a] }[dest];
@@ -573,7 +573,7 @@ export function drawPostcardMini(dest: "beach" | "snow" | "camping"): PixelArt {
 
 /** Mailbox on a post, 24×32, side view: a rounded box with a flag that's up when mail has come. */
 export function drawMailbox(flagUp: boolean): PixelArt {
-  const a = new PixelArt(24, 32);
+  const a = new PixelArt(24, 32, 1);
   const box = palette.sky;
   a.rect(9, 16, 4, 16, wood); // post
   a.rect(2, 5, 17, 12, box); // box
@@ -597,7 +597,7 @@ export function drawMailbox(flagUp: boolean): PixelArt {
 
 /** An envelope, 14×10, for mail flying out of the mailbox. */
 export function drawEnvelope(): PixelArt {
-  const a = new PixelArt(14, 10);
+  const a = new PixelArt(14, 10, 1);
   a.rect(0, 0, 14, 10, 0xfff0c8);
   a.outline();
   a.line(1, 1, 7, 6, palette.inkSoft).line(12, 1, 7, 6, palette.inkSoft);
@@ -607,7 +607,7 @@ export function drawEnvelope(): PixelArt {
 
 /** Snowman for the winter lawn, 20×28. */
 export function drawSnowman(): PixelArt {
-  const a = new PixelArt(20, 28);
+  const a = new PixelArt(20, 28, 1);
   a.circle(10, 20, 7.5, white).circle(10, 9, 5.5, white);
   a.rect(5, 2, 10, 2, ink).rect(7, 0, 6, 3, ink); // hat
   a.outline();
@@ -622,7 +622,7 @@ export function drawSnowman(): PixelArt {
 
 /** Little Christmas tree for the nursery, 18×28, with baubles and a star. */
 export function drawXmasTree(): PixelArt {
-  const a = new PixelArt(18, 28);
+  const a = new PixelArt(18, 28, 1);
   const green = 0x4fae7a;
   a.poly([[9, 3], [2, 12], [16, 12]], green).poly([[9, 7], [1, 18], [17, 18]], green).poly([[9, 11], [0, 23], [18, 23]], green);
   a.rect(7, 23, 4, 4, 0x9a6a3a);
@@ -635,7 +635,7 @@ export function drawXmasTree(): PixelArt {
 
 /** A little bird, 12×10, facing right; `flap` raises its wing. */
 export function drawBird(flap = false): PixelArt {
-  const a = new PixelArt(12, 10);
+  const a = new PixelArt(12, 10, 1);
   const body = palette.sky;
   a.ellipse(5.5, 6, 4.5, 3.2, body).circle(8.5, 3.5, 2.6, body);
   a.rect(0, 4, 2, 2, body); // tail
@@ -651,7 +651,7 @@ export function drawBird(flap = false): PixelArt {
 
 /** A mouse, 14×9, facing right. */
 export function drawMouse(): PixelArt {
-  const a = new PixelArt(14, 9);
+  const a = new PixelArt(14, 9, 1);
   const fur = 0xd8c3b0;
   a.ellipse(6, 5.5, 5, 3.4, fur).circle(10, 4.5, 2.6, fur);
   a.circle(8.5, 1.8, 1.8, fur);
@@ -665,7 +665,7 @@ export function drawMouse(): PixelArt {
 
 /** A mouse hole in the skirting board, 10×8. */
 export function drawMouseHole(): PixelArt {
-  const a = new PixelArt(10, 8);
+  const a = new PixelArt(10, 8, 1);
   a.ellipse(4.5, 7, 4.5, 6, 0x3b2f48);
   a.outline(dark(wood, 0.3));
   return a;
@@ -673,7 +673,7 @@ export function drawMouseHole(): PixelArt {
 
 /** A butterfly, 11×8; `open` spreads its wings. */
 export function drawButterfly(color: number, open = true): PixelArt {
-  const a = new PixelArt(11, 8);
+  const a = new PixelArt(11, 8, 1);
   if (open) a.ellipse(2.5, 2.5, 2.5, 2.5, color).ellipse(8.5, 2.5, 2.5, 2.5, color).ellipse(3, 6, 2, 1.6, color).ellipse(8, 6, 2, 1.6, color);
   else a.ellipse(3.5, 3, 1.5, 3, color).ellipse(7.5, 3, 1.5, 3, color);
   a.outline();

@@ -6,7 +6,7 @@
 let ctx: AudioContext | null = null;
 let muted = false;
 
-function audio(): AudioContext | null {
+export function audio(): AudioContext | null {
   if (!ctx) {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return null;
@@ -48,4 +48,9 @@ export function tone({ freq, duration = 0.12, type = "sine", volume = 0.2, slide
   osc.connect(gain).connect(ac.destination);
   osc.start(now);
   osc.stop(now + duration);
+}
+
+/** The audio context if it is already unlocked and playing, without trying to start it. */
+export function runningAudio(): AudioContext | null {
+  return ctx && ctx.state === "running" ? ctx : null;
 }

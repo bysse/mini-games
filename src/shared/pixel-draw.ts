@@ -26,31 +26,54 @@ export const EMPTY = -1;
 
 export class PixelArt {
   readonly px: Int32Array;
+  /** Full size of the canvas, margin included. */
+  readonly w: number;
+  readonly h: number;
 
+  /**
+   * A `w` × `h` drawing area. With `margin`, the canvas gets that many spare
+   * pixels on every side that only `outline()` paints into, so shapes may fill
+   * the area right to its edges and still get an outline all the way round.
+   * Drawing coordinates stay those of the area; `w`/`h` include the margin.
+   */
   constructor(
-    readonly w: number,
-    readonly h: number,
+    w: number,
+    h: number,
+    readonly margin = 0,
   ) {
-    this.px = new Int32Array(w * h).fill(EMPTY);
+    this.w = w + margin * 2;
+    this.h = h + margin * 2;
+    this.px = new Int32Array(this.w * this.h).fill(EMPTY);
+  }
+
+  /** Is (x, y), in drawing coordinates, inside the drawing area? */
+  private inArea(x: number, y: number): boolean {
+    const m = this.margin;
+    return x >= 0 && y >= 0 && x < this.w - 2 * m && y < this.h - 2 * m;
+  }
+
+  /** Pixel at canvas coordinates (margin included). */
+  private at(x: number, y: number): number {
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return EMPTY;
+    return this.px[y * this.w + x];
   }
 
   get(x: number, y: number): number {
-    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return EMPTY;
-    return this.px[y * this.w + x];
+    return this.at(x + this.margin, y + this.margin);
   }
 
   set(x: number, y: number, color: number, mask?: Mask): this {
     x = Math.floor(x);
     y = Math.floor(y);
-    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return this;
-    const i = y * this.w + x;
+    if (!this.inArea(x, y)) return this;
+    const i = (y + this.margin) * this.w + x + this.margin;
     if (mask && !mask(x, y, this.px[i])) return this;
     this.px[i] = color;
     return this;
   }
 
   clear(x: number, y: number): this {
-    if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.px[y * this.w + x] = EMPTY;
+    if (this.inArea(x, y)) this.px[(y + this.margin) * this.w + x + this.margin] = EMPTY;
     return this;
   }
 
@@ -160,8 +183,8 @@ export class PixelArt {
 
   /** Mirrored copy (left ↔ right). */
   flipX(): PixelArt {
-    const out = new PixelArt(this.w, this.h);
-    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) out.px[y * this.w + x] = this.get(this.w - 1 - x, y);
+    const out = this.blank();
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) out.px[y * this.w + x] = this.at(this.w - 1 - x, y);
     return out;
   }
 
@@ -179,13 +202,8 @@ export class PixelArt {
     const edge: number[] = [];
     for (let y = 0; y < this.h; y++) {
       for (let x = 0; x < this.w; x++) {
-        if (this.get(x, y) !== EMPTY) continue;
-        if (
-          this.get(x - 1, y) !== EMPTY ||
-          this.get(x + 1, y) !== EMPTY ||
-          this.get(x, y - 1) !== EMPTY ||
-          this.get(x, y + 1) !== EMPTY
-        ) {
+        if (this.at(x, y) !== EMPTY) continue;
+        if (this.at(x - 1, y) !== EMPTY || this.at(x + 1, y) !== EMPTY || this.at(x, y - 1) !== EMPTY || this.at(x, y + 1) !== EMPTY) {
           edge.push(y * this.w + x);
         }
       }
@@ -196,10 +214,11 @@ export class PixelArt {
 
   /** Paint another art's filled pixels on top of this one at (dx, dy). */
   stamp(other: PixelArt, dx = 0, dy = 0, mask?: Mask): this {
+    const m = other.margin;
     for (let y = 0; y < other.h; y++) {
       for (let x = 0; x < other.w; x++) {
-        const c = other.get(x, y);
-        if (c !== EMPTY) this.set(x + dx, y + dy, c, mask);
+        const c = other.at(x, y);
+        if (c !== EMPTY) this.set(x - m + dx, y - m + dy, c, mask);
       }
     }
     return this;
@@ -207,21 +226,28 @@ export class PixelArt {
 
   /** New art with only the pixels where `keep(x, y)` is true. */
   filter(keep: (x: number, y: number) => boolean): PixelArt {
-    const out = new PixelArt(this.w, this.h);
-    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (keep(x, y)) out.px[y * this.w + x] = this.get(x, y);
+    const out = this.blank();
+    const m = this.margin;
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (keep(x - m, y - m)) out.px[y * this.w + x] = this.at(x, y);
     return out;
   }
 
   /** Copy with every pixel run through `fn` (e.g. recolour). */
   map(fn: (color: number, x: number, y: number) => number): PixelArt {
-    const out = new PixelArt(this.w, this.h);
+    const out = this.blank();
+    const m = this.margin;
     for (let y = 0; y < this.h; y++) {
       for (let x = 0; x < this.w; x++) {
-        const c = this.get(x, y);
-        out.px[y * this.w + x] = c === EMPTY ? EMPTY : fn(c, x, y);
+        const c = this.at(x, y);
+        out.px[y * this.w + x] = c === EMPTY ? EMPTY : fn(c, x - m, y - m);
       }
     }
     return out;
+  }
+
+  /** An empty canvas the same size, with the same margin. */
+  private blank(): PixelArt {
+    return new PixelArt(this.w - 2 * this.margin, this.h - 2 * this.margin, this.margin);
   }
 
   toCanvas(): HTMLCanvasElement {

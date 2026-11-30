@@ -4,6 +4,7 @@ import { CritterSprite } from "@shared/critter-sprite";
 import { draggable } from "@shared/drag";
 import { floatHearts, sparkleBurst } from "@shared/effects";
 import { rand } from "@shared/random";
+import { playMusic, stopMusic, musicMood } from "@shared/music";
 import { tone } from "@shared/sound";
 import { chirp } from "@shared/voice";
 import { load, save } from "@shared/storage";
@@ -12,10 +13,11 @@ import { ease, tween } from "@shared/tween";
 import { toast } from "@shared/ui";
 import { TUB_W } from "../critter-spa/art";
 import { C, F, HOUSE_X, roomDesign, SLIDE_END, SLIDE_TOP } from "./art";
-import { GAME_ID, GROUND_Y, HOUSE_R, LAWN, ROOM_COUNT, SNOWMAN_X, boing, critterLayer, critters, dragging, floatSprite, fx, game, inBox, noteTex, roomAt, rx, state, tappable, text, toRoot, toWorld, ui, winter, zTex } from "./scene";
+import { GAME_ID, GROUND_Y, HOUSE_R, ROOM_COUNT, SNOWMAN_X, boing, critterLayer, critters, dragging, floatSprite, fx, game, inBox, noteTex, roomAt, rx, state, tappable, text, toRoot, toWorld, ui, winter, zTex } from "./scene";
 import type { XY } from "./scene";
 import { BED_STAND, S, SOFA_STAND, TUB_SCALE, TUB_X, ball, bed, cake, fridge, fridgeClosed, fridgeOpen, gate, patch, radio, slide, sofa, stove, table, toyBox, tubBack, tubFront, tubTop, vanity } from "./furniture";
 import { cafePortal, gardenPortal, gatePortal, hidePortal, mirrorPortal, spaPortal, toyPortal } from "./portals";
+import { zoomTarget } from "./zoom";
 import { grantWish, makeWish, showWishPlace, wish } from "./wishes";
 
 // --- Critters
@@ -27,6 +29,8 @@ export interface Place {
   /** Position across the room, 0 (left) to 1 (right); survives layout changes. In the yard, the world x. */
   fx: number;
   spot: Spot;
+  /** In the yard: the world y of its feet (older saves lack it and stand at YARD_FEET). */
+  fy?: number;
 }
 export interface Critter {
   owned: OwnedCritter;
@@ -74,29 +78,114 @@ export function savePlaces() {
   save(PLACES_KEY, out);
 }
 
-/** The lawn beside the house, left and right of it. */
+/** The lawn around the house. */
 export const YARD = -1;
+/** Where yard critters from older saves stand. */
 export const YARD_FEET = GROUND_Y + 34;
-/** Keep yard critters on the visible lawn and out of the house's footprint. */
-export function yardX(x: number): number {
-  const edge = C * 22;
-  x = Math.max(HOUSE_X - LAWN + edge, Math.min(HOUSE_R + LAWN - edge, x));
-  if (x > HOUSE_X - edge && x < HOUSE_R + edge) x = x - HOUSE_X < HOUSE_R - x ? HOUSE_X - edge : HOUSE_R + edge;
-  return x;
+/** Half a critter's width, and how far its head reaches above its feet. */
+const HALF_W = C * 22;
+const TALL = CENTER_ABOVE_FEET + 24 * C;
+/** Nearest feet line in front of the house that hides neither the house nor the picnic basket by its corner. */
+const FRONT = GROUND_Y + 12 + TALL;
+
+/** The lawn critters may stand on (feet positions), as far as the zoomed-out view shows it. */
+export function lawnBounds() {
+  const v = game.view;
+  const t = zoomTarget(null);
+  return {
+    x0: (v.x - t.x) / t.s + HALF_W,
+    x1: (v.x + v.width - t.x) / t.s - HALF_W,
+    // Feet below the gate, mailbox and garden patch, so critters always stand in front of them.
+    y0: GROUND_Y + 22,
+    y1: Math.max(GROUND_Y + 22, (v.y + v.height - t.y) / t.s - 12),
+  };
 }
 
-/** The nearest yard spot to x that isn't on top of another critter out there. */
-export function freeYardX(c: Critter, x: number): number {
-  const others = critters.filter((o) => o !== c && o.place.room === YARD).map((o) => o.place.fx);
-  if (winter) others.push(SNOWMAN_X); // keep the snowman in view
-  const gap = C * 30;
-  for (let d = 0; d < 400; d += 12)
-    for (const cand of [x + d, x - d]) {
-      const fx = yardX(cand);
-      if (others.every((o) => Math.abs(o - fx) >= gap)) return fx;
-    }
-  return yardX(x);
+/**
+ * The nearest point on the visible lawn where a critter wouldn't stand over the
+ * house. With `spread`, a spot in front of the house that this view has no room
+ * for maps onto the side lawn by how far along the house it was, so several
+ * such critters don't all end up on the same spot.
+ */
+export function lawnSpot(x: number, y: number, spread = false): XY {
+  const b = lawnBounds();
+  x = Math.max(b.x0, Math.min(b.x1, x));
+  y = Math.max(b.y0, Math.min(b.y1, y));
+  const L = HOUSE_X - HALF_W;
+  const R = HOUSE_R + HALF_W;
+  if (x <= L || x >= R || y >= FRONT) return { x, y };
+  const options: XY[] = [];
+  if (L >= b.x0) options.push({ x: L, y });
+  if (R <= b.x1) options.push({ x: R, y });
+  if (FRONT <= b.y1) options.push({ x, y: FRONT });
+  else if (spread) {
+    const mid = (HOUSE_X + HOUSE_R) / 2;
+    const t = Math.min(1, Math.abs(x - mid) / (mid - L));
+    // The middle of the house goes furthest out; its corners stay by the house.
+    if (x < mid && L >= b.x0) return { x: b.x0 + (L - b.x0) * t, y };
+    if (x >= mid && R <= b.x1) return { x: b.x1 - (b.x1 - R) * t, y };
+  }
+  if (!options.length) return { x: x - HOUSE_X < HOUSE_R - x ? b.x0 : b.x1, y };
+  return options.reduce((a, o) => (Math.hypot(o.x - x, o.y - y) < Math.hypot(a.x - x, a.y - y) ? o : a));
 }
+
+/** A yard place at (or as near as allowed to) feet position (x, y). */
+export function yardPlace(x: number, y: number): Place {
+  const p = lawnSpot(x, y);
+  return { room: YARD, fx: p.x, fy: p.y, spot: "yard" };
+}
+
+/** Where a yard place is shown in the current view. */
+const yardFeet = (p: Place) => lawnSpot(p.fx, p.fy ?? YARD_FEET, true);
+
+/** The nearest yard place to feet position (x, y) that isn't on top of another critter (or the snowman). */
+export function freeYardPlace(c: Critter, x: number, y: number): Place {
+  const others = critters.filter((o) => o !== c && o.place.room === YARD).map((o) => yardFeet(o.place));
+  const clear = (p: XY) =>
+    others.every((o) => Math.abs(o.x - p.x) >= C * 30 || Math.abs(o.y - p.y) >= C * 20) &&
+    // Keep the snowman in view: nobody right in front of it.
+    !(winter && Math.abs(p.x - SNOWMAN_X) < C * 34 && p.y - TALL < GROUND_Y + 14);
+  for (let d = 0; d < 400; d += 12) {
+    for (let k = 0; k < (d ? 8 : 1); k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const p = lawnSpot(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.6);
+      if (clear(p)) return { room: YARD, fx: p.x, fy: p.y, spot: "yard" };
+    }
+  }
+  return yardPlace(x, y);
+}
+
+/** A random free spot on the lawn inside the box (clamped to the lawn), picked evenly rather than pushed to its edges. */
+function randomLawn(x0: number, x1: number, y0: number, y1: number): XY {
+  const b = lawnBounds();
+  x0 = Math.max(x0, b.x0);
+  x1 = Math.min(x1, b.x1);
+  y0 = Math.max(y0, b.y0);
+  y1 = Math.min(y1, b.y1);
+  let p = { x: rand(x0, x1), y: rand(y0, y1) };
+  for (let i = 0; i < 12; i++) {
+    const s = lawnSpot(p.x, p.y);
+    if (s.x === p.x && s.y === p.y) return p;
+    p = { x: rand(x0, x1), y: rand(y0, y1) };
+  }
+  return lawnSpot(p.x, p.y);
+}
+
+/** A random spot on the lawn on one side of the house's middle. */
+function lawnOnSide(left: boolean): XY {
+  const mid = (HOUSE_X + HOUSE_R) / 2;
+  return left ? randomLawn(-Infinity, mid, -Infinity, Infinity) : randomLawn(mid, Infinity, -Infinity, Infinity);
+}
+
+/** After a resize the visible lawn changes: move yard critters to where their places now show. */
+game.onResize(() => {
+  for (const c of critters) {
+    if (c.place.room !== YARD || c.walk || c.playing || dragging(c)) continue;
+    const [x, y] = targetPos(c.place);
+    c.sprite.position.set(x, y);
+    c.sprite.zIndex = y;
+  }
+});
 
 export const margin = (room: number) => (C * 26) / roomDesign(room).w;
 /** The tub front hides anyone standing behind it, so the bathroom floor there is off-limits. */
@@ -106,7 +195,7 @@ export const tubSpan = () => {
   return [(TUB_X - half - r.x) / r.w, (TUB_X + half - r.x) / r.w] as const;
 };
 export function clampFx(room: number, f: number, spot: Spot = "floor"): number {
-  if (room === YARD) return yardX(f);
+  if (room === YARD) return lawnSpot(f, YARD_FEET).x;
   let x = Math.max(margin(room), Math.min(1 - margin(room), f));
   if (room === 5 && spot === "floor") {
     const [a, b] = tubSpan();
@@ -121,11 +210,11 @@ export function feetY(p: Place): number {
   if (p.spot === "bed") return BED_STAND;
   if (p.spot === "sofa") return SOFA_STAND;
   if (p.spot === "tub") return tubTop + 6 * C; // sits high enough that eyes and mouth clear the foam
-  if (p.spot === "yard") return YARD_FEET;
+  if (p.spot === "yard") return yardFeet(p).y;
   return S[p.room];
 }
 
-export const targetPos = (p: Place): [number, number] => [p.room === YARD ? p.fx : rx(p.room, p.fx), feetY(p) - CENTER_ABOVE_FEET];
+export const targetPos = (p: Place): [number, number] => [p.room === YARD ? yardFeet(p).x : rx(p.room, p.fx), feetY(p) - CENTER_ABOVE_FEET];
 
 export const validPlace = (p: Place | undefined): p is Place =>
   !!p &&
@@ -153,7 +242,8 @@ export function freeSpot(): Place {
 
 export function addCritterToHouse(owned: OwnedCritter) {
   const saved = places[owned.id];
-  const p: Place = validPlace(saved) ? { ...saved, fx: clampFx(saved.room, saved.fx, saved.spot) } : freeSpot();
+  // Yard places stay as saved: where they show depends on the view (see lawnSpot).
+  const p: Place = !validPlace(saved) ? freeSpot() : saved.room === YARD ? saved : { ...saved, fx: clampFx(saved.room, saved.fx, saved.spot) };
   const sprite = new CritterSprite(owned.look, C);
   const c: Critter = { owned, sprite, place: p, sleeping: p.spot === "bed" };
   const [x, y] = targetPos(p);
@@ -249,8 +339,8 @@ export function drop(c: Critter, p: XY) {
     next = { room: 4, fx: fxAt(4, slide.x + SLIDE_END[0] * F + 26), spot: "floor" };
     viaSlide = true;
   } else if (p.x < HOUSE_X - 4 || p.x > HOUSE_R + 4 || p.y > GROUND_Y + 20) {
-    // Out on the lawn.
-    next = { room: YARD, fx: freeYardX(c, p.x), spot: "yard" };
+    // Out on the lawn, where it was let go.
+    next = freeYardPlace(c, p.x, p.y + CENTER_ABOVE_FEET);
   } else {
     const room = roomAt(p);
     next = { room, fx: fxAt(room, p.x), spot: "floor" };
@@ -365,16 +455,43 @@ tappable(ball, () => {
 
 // --- Radio dance party and floating bits
 
-export function danceParty() {
+export function danceParty(seconds = 4) {
   if (state.dancing > 0) return;
-  state.dancing = 4;
+  state.dancing = seconds;
   for (const c of critters) if (!c.sleeping) grantWish(c, "dance");
-  [659, 784, 880, 784, 659, 523, 587, 659].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.16, type: "square", volume: 0.06 }), i * 250));
+  // With the radio off, the party brings its own little tune.
+  if (!musicMood()) [659, 784, 880, 784, 659, 523, 587, 659].forEach((f, i) => setTimeout(() => tone({ freq: f, duration: 0.16, type: "square", volume: 0.06 }), i * 250));
 }
+
+/** The radio's stations, in tap order. Music plays from the start (after the first touch). */
+type Station = "calm" | "dance" | "off";
+const STATIONS: Station[] = ["calm", "dance", "off"];
+let station: Station = STATIONS.includes(load<Station>(`${GAME_ID}:radio`, "calm")) ? load<Station>(`${GAME_ID}:radio`, "calm") : "calm";
+let radioNote = 0;
+
 tappable(radio, () => {
   boing(radio);
-  danceParty();
+  station = STATIONS[(STATIONS.indexOf(station) + 1) % STATIONS.length];
+  save(`${GAME_ID}:radio`, station);
+  tone({ freq: 1400, duration: 0.03, type: "square", volume: 0.04 }); // click
+  if (station === "off") {
+    stopMusic();
+    state.dancing = 0;
+    return;
+  }
+  tickRadio(0);
+  floatSprite(noteTex, radio.x, radio.y - 32 * F, F);
+  if (station === "dance") danceParty(8);
 });
+
+/** Keeps the music in step with the station and day/night; notes drift up from the radio while it plays. */
+export function tickRadio(dt: number) {
+  if (station === "off") return;
+  playMusic(station === "dance" ? "dance" : state.isNight ? "night" : "calm");
+  if ((radioNote -= dt) > 0 || state.dancing > 0) return;
+  radioNote = station === "dance" ? rand(1, 2) : rand(3, 6);
+  floatSprite(noteTex, radio.x + rand(-10, 16), radio.y - 32 * F, F * 0.8);
+}
 
 export let beat = 0;
 export function tickDance(dt: number) {
@@ -418,7 +535,7 @@ export function friendOf(c: Critter): Critter | null {
   let bestD = FRIEND_DIST;
   for (const o of critters) {
     if (o === c || dragging(o) || o.place.room !== c.place.room || o.place.spot !== c.place.spot) continue;
-    const d = Math.abs(o.sprite.x - c.sprite.x);
+    const d = Math.hypot(o.sprite.x - c.sprite.x, (o.sprite.y - c.sprite.y) * 1.5);
     if (d < bestD) {
       bestD = d;
       best = o;
@@ -470,21 +587,24 @@ export function strollTarget(c: Critter): { to: Place; buddy: Critter | null } {
     const buddy = sameArea[Math.floor(Math.random() * sameArea.length)];
     const side = buddy.sprite.x > c.sprite.x ? -1 : 1;
     const x = buddy.sprite.x + side * C * 30;
-    if (p.room === YARD) return { to: { room: YARD, fx: yardX(x), spot: "yard" }, buddy };
+    if (p.room === YARD) return { to: yardPlace(x, buddy.sprite.y + CENTER_ABOVE_FEET), buddy };
     return { to: { room: p.room, fx: fxAt(p.room, x), spot: "floor" }, buddy };
   }
   if (p.room === YARD) {
     // Back inside, through the nearest ground-floor room, or a little walk on the lawn.
+    const left = c.sprite.x < HOUSE_X + (HOUSE_R - HOUSE_X) / 2;
     if (roll < 0.6) {
-      const room = p.fx < HOUSE_X ? 4 : 5;
-      return { to: { room, fx: clampFx(room, p.fx < HOUSE_X ? 0.15 : 0.85), spot: "floor" }, buddy: null };
+      const room = left ? 4 : 5;
+      return { to: { room, fx: clampFx(room, left ? 0.15 : 0.85), spot: "floor" }, buddy: null };
     }
-    return { to: { room: YARD, fx: yardX(p.fx + rand(-120, 120)), spot: "yard" }, buddy: null };
+    const feet = c.sprite.y + CENTER_ABOVE_FEET;
+    const to = randomLawn(c.sprite.x - 140, c.sprite.x + 140, feet - 80, feet + 80);
+    return { to: freeYardPlace(c, to.x, to.y), buddy: null };
   }
   // Ground floor: sometimes out into the yard on that side.
   if ((p.room === 4 || p.room === 5) && roll < 0.55) {
-    const x = p.room === 4 ? HOUSE_X - rand(40, LAWN - 30) : HOUSE_R + rand(40, LAWN - 30);
-    return { to: { room: YARD, fx: freeYardX(c, x), spot: "yard" }, buddy: null };
+    const to = lawnOnSide(p.room === 4);
+    return { to: freeYardPlace(c, to.x, to.y), buddy: null };
   }
   // Next door on the same floor (rooms come in left/right pairs).
   if (roll < 0.7) {
@@ -509,7 +629,8 @@ export function stopStroll(c: Critter) {
   if (!c.walk) return;
   const x = c.sprite.x;
   c.walk = null;
-  if (x < HOUSE_X || x > HOUSE_R) c.place = { room: YARD, fx: yardX(x), spot: "yard" };
+  const feet = c.sprite.y + CENTER_ABOVE_FEET;
+  if (x < HOUSE_X || x > HOUSE_R || feet > GROUND_Y + 10) c.place = yardPlace(x, feet);
   else {
     const room = roomAt({ x, y: c.sprite.y });
     c.place = { room, fx: fxAt(room, x), spot: "floor" };
@@ -537,7 +658,7 @@ export function tickWander(dt: number) {
     savePlaces();
     s.zIndex = w.dest.y;
     const buddy = w.buddy;
-    if (buddy && !buddy.walk && !dragging(buddy) && Math.abs(buddy.sprite.x - s.x) < C * 60) snuggle(c, buddy);
+    if (buddy && !buddy.walk && !dragging(buddy) && Math.hypot(buddy.sprite.x - s.x, buddy.sprite.y - s.y) < C * 60) snuggle(c, buddy);
     else s.calm();
   }
   wanderTimer -= dt;

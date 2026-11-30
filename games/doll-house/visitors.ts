@@ -11,8 +11,8 @@ import { tone } from "@shared/sound";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { A, C, drawBird, drawButterfly, drawMouse, drawMouseHole, F, HOUSE_X, HOUSE_Y } from "./art";
-import { critters, floatSprite, furnBack, furnFront, fx, GROUND_Y, HOUSE_R, noteTex, place, rx, SEASON, state, tappable, tex, weather } from "./scene";
-import { FLOOR } from "./furniture";
+import { critters, floatSprite, furnBack, furnFront, fx, GROUND_Y, HOUSE_R, noteTex, place, SEASON, state, tappable, tex, weather } from "./scene";
+import { FLOOR, stove, table } from "./furniture";
 
 export type VisitorKind = "bird" | "mouse" | "butterfly";
 
@@ -24,9 +24,10 @@ const birdTex = [tex(drawBird(false)), tex(drawBird(true))];
 const mouseTex = tex(drawMouse());
 const WING_COLORS = [palette.pink, palette.lemon, palette.lavender, palette.sky];
 
-// The mouse's hole stays in the kitchen wall, between the stove and the table.
-const HOLE_X = rx(3, 0.55);
-place(tex(drawMouseHole()), HOLE_X, FLOOR(3) - 2, F * 1.3);
+// The mouse's hole stays in the kitchen wall, in the gap between the stove and the
+// table's front leg (4 art pixels in from the table's edge), behind all furniture.
+const HOLE_X = (stove.x + stove.width / 2 + table.x - table.width / 2 + 4 * F) / 2;
+furnBack.addChildAt(place(tex(drawMouseHole()), HOLE_X, FLOOR(3), F), 0);
 
 function sprite(t: Texture, scale: number, layer = furnBack): Sprite {
   const s = new Sprite(t);

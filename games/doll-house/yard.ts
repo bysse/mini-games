@@ -1,5 +1,5 @@
 /**
- * Yard play: now and then two critters out on the same side of the lawn toss
+ * Yard play: now and then two critters near each other on the lawn toss
  * a ball back and forth; a critter alone out there bounces it on its head.
  * The game stops as soon as someone is picked up or wanders off.
  */
@@ -8,7 +8,7 @@ import { sparkleBurst } from "@shared/effects";
 import { rand } from "@shared/random";
 import { tone } from "@shared/sound";
 import { ease, tween } from "@shared/tween";
-import { C, drawBall, F, HOUSE_X } from "./art";
+import { C, drawBall, F } from "./art";
 import { critters, dragging, fx, state, tex } from "./scene";
 import { type Critter, isFree, YARD } from "./critters";
 
@@ -19,7 +19,6 @@ const CATCH_DIST = 240;
 let playing = false;
 let timer = rand(15, 25);
 
-const side = (c: Critter) => (c.place.fx < HOUSE_X ? "left" : "right");
 const stillHere = (c: Critter) => !c.sprite.destroyed && !dragging(c) && !c.walk && !state.picnic && c.place.room === YARD;
 const head = (c: Critter) => ({ x: c.sprite.x, y: c.sprite.y - 22 * C });
 
@@ -107,7 +106,7 @@ export function tickYard(dt: number, now = false) {
   timer = rand(25, 45);
   const out = critters.filter((c) => c.place.room === YARD && isFree(c));
   for (const a of out) {
-    const b = out.find((o) => o !== a && side(o) === side(a) && Math.abs(o.sprite.x - a.sprite.x) < CATCH_DIST);
+    const b = out.find((o) => o !== a && Math.hypot(o.sprite.x - a.sprite.x, o.sprite.y - a.sprite.y) < CATCH_DIST);
     if (b) return void playCatch(a, b);
   }
   if (out.length) void playSolo(out[Math.floor(Math.random() * out.length)]);

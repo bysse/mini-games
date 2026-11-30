@@ -25,7 +25,7 @@ export const FLOOR = (room: number) => S[room] + 4;
 
 // 0 Bedroom: bed, floor lamp, vanity mirror.
 export const bed = place(tex(drawBed()), rx(0, 0.28), FLOOR(0), F);
-export const BED_STAND = FLOOR(0) - (22 - BED_TOP) * F + 4;
+export const BED_STAND = FLOOR(0) - (22 - BED_TOP + 1) * F + 4;
 export const bedLamp = place(tex(drawFloorLamp(palette.lemon)), rx(0, 0.6), FLOOR(0), F);
 lamp(0, bedLamp, bedLamp.x, bedLamp.y - 34 * F);
 export const vanity = place(tex(drawVanity()), rx(0, 0.84), FLOOR(0), F);
@@ -53,7 +53,7 @@ lamp(1, nightLight, nightLight.x, nightLight.y);
 export const livingLamp = place(tex(drawFloorLamp(palette.peach)), rx(2, 0.08), FLOOR(2), F);
 lamp(2, livingLamp, livingLamp.x, livingLamp.y - 34 * F);
 export const sofa = place(tex(drawSofa()), rx(2, 0.45), FLOOR(2), F);
-export const SOFA_STAND = FLOOR(2) - (26 - SOFA_SEAT) * F + 6;
+export const SOFA_STAND = FLOOR(2) - (26 - SOFA_SEAT + 1) * F + 6;
 export const radio = place(tex(drawRadio()), rx(2, 0.85), FLOOR(2), F);
 
 // 3 Kitchen: fridge, stove with a pot, table with a cake, pendant lamp.
@@ -61,7 +61,7 @@ export const fridgeClosed = tex(drawFridge(false));
 export const fridgeOpen = tex(drawFridge(true));
 export const fridge = place(fridgeClosed, rx(3, 0.12), FLOOR(3), F);
 export const stove = place(tex(drawStove()), rx(3, 0.36), FLOOR(3), F);
-export const table = place(tex(drawTable()), rx(3, 0.72), FLOOR(3), F);
+export const table = place(tex(drawTable()), rx(3, 0.74), FLOOR(3), F);
 export const cake = place(tex(drawCake()), table.x, table.y - 18 * F + 4, F * 0.9);
 export const kitchenLamp = place(tex(drawCeilingLamp(palette.lemon)), rx(3, 0.72), roomDesign(3).y, F, furnBack, 0);
 lamp(3, kitchenLamp, kitchenLamp.x, kitchenLamp.y + 17 * F);
