@@ -8,6 +8,7 @@ import { drawHouseIcon } from "../games/doll-house/art";
 import { drawWayHomeCard } from "../games/way-home/art";
 import { drawCafeIcon } from "../games/critter-cafe/art";
 import { drawBakeryIcon } from "../games/bakery/art";
+import { drawPuddleRunCard } from "../games/puddle-run/art";
 import { drawPatch } from "../games/garden/art";
 import type { Localized } from "./shared/i18n";
 import type { PixelColors } from "./shared/pixel-canvas";
@@ -140,6 +141,16 @@ export const games: GameInfo[] = [
     },
     icon: () => drawBakeryIcon().toCanvas(),
     color: palette.pink,
+  },
+  {
+    id: "puddle-run",
+    title: { en: "Puddle Run", sv: "Pölhoppet" },
+    description: {
+      en: "Run home through the garden! Tap to hop over puddles.",
+      sv: "Spring hem genom trädgården! Tryck för att hoppa över pölar.",
+    },
+    icon: () => drawPuddleRunCard().toCanvas(),
+    color: palette.sky,
   },
   {
     id: "garden",

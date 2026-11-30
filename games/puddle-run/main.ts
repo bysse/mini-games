@@ -468,6 +468,8 @@ async function arrive() {
 function again() {
   if (phase !== "done") return;
   nextBtn.visible = false;
+  // Hidden during the fade too, so a switch tap can't start a second reset.
+  switchBtn.visible = false;
   tone({ freq: 660, slideTo: 1320, duration: 0.18, type: "square", volume: 0.07 });
   void tween(220, (k) => (world.alpha = 1 - k), ease.inQuad, world).then(() => {
     resetRun();
