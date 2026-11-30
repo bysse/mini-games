@@ -10,6 +10,7 @@ import { drawCafeIcon } from "../games/critter-cafe/art";
 import { drawBakeryIcon } from "../games/bakery/art";
 import { drawPuddleRunCard } from "../games/puddle-run/art";
 import { drawBounceTowerIcon } from "../games/bounce-tower/art";
+import { drawSplashHoopsIcon } from "../games/splash-hoops/art";
 import { drawPatch } from "../games/garden/art";
 import type { Localized } from "./shared/i18n";
 import type { PixelColors } from "./shared/pixel-canvas";
@@ -162,6 +163,16 @@ export const games: GameInfo[] = [
     },
     icon: () => drawBounceTowerIcon().toCanvas(),
     color: palette.lavender,
+  },
+  {
+    id: "splash-hoops",
+    title: { en: "Splash Hoops", sv: "Plaskringar" },
+    description: {
+      en: "Push a critter under the water and let go: fly through the hoops!",
+      sv: "Tryck ner ett djur under vattnet och släpp: flyg genom ringarna!",
+    },
+    icon: () => drawSplashHoopsIcon().toCanvas(),
+    color: palette.sky,
   },
   {
     id: "garden",
