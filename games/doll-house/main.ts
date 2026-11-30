@@ -6,6 +6,7 @@
  *   scene      the game, layers, house, shared helpers and state
  *   furniture  the rooms' furniture, lamps and lighting
  *   portals    buttons that open the other games
+ *   cake       the Bakery's cake on the kitchen table, bite by bite
  *   zoom       zooming into rooms, the arrows and the house button
  *   wishes     a critter now and then dreams of something
  *   critters   placing, dragging, dropping, friends, wandering, the radio

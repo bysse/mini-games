@@ -13,9 +13,10 @@ import { drawBubble } from "../bubble-pop/art";
 import { drawCafeIcon } from "../critter-cafe/art";
 import { drawWayHomeCard } from "../way-home/art";
 import { drawPatch } from "../garden/art";
+import { drawBakeryIcon } from "../bakery/art";
 import { drawCards, drawGoArrow, drawPuff, F, roomDesign } from "./art";
 import { GAME_ID, boing, critters, floatSprite, fx, rx, tappable, tex, world } from "./scene";
-import { TUB_X, gate, gateClosed, gateOpen, itemOf, nestEgg, nestLook, patch, roomOf, stove, toyBox, toyClosed, toyOpen, tubBack, tubFront, vanity, wobbleEgg } from "./furniture";
+import { TUB_X, cake, gate, table, gateClosed, gateOpen, itemOf, nestEgg, nestLook, patch, roomOf, stove, toyBox, toyClosed, toyOpen, tubBack, tubFront, vanity, wobbleEgg } from "./furniture";
 import type { Critter } from "./critters";
 
 // --- Portals to the other games (buttons live in the world but keep their screen size)
@@ -89,6 +90,8 @@ export const mirrorPortal = (c?: Critter) =>
 export const nestPortal = () => showPortal(nestEgg.x, roomDesign(1).y + 40, { icon: tex(drawEgg(nestLook, 1)), iconScale: 2.2, href: gameHref("egg-hatchery", from) });
 export const cafePortal = (c?: Critter) =>
   showPortal(stove.x, roomDesign(3).y + 40, { icon: tex(drawCafeIcon()), iconScale: 2.2, href: gameHref("critter-cafe", { ...from, critter: c?.owned.id }) });
+export const bakeryPortal = () =>
+  showPortal(cake.x, roomDesign(roomOf(table)).y + 40, { icon: tex(drawBakeryIcon()), iconScale: 1.9, href: gameHref("bakery", from) });
 export let gateTimer = 0;
 export const gatePortal = (c?: Critter) => {
   gate.texture = gateOpen;

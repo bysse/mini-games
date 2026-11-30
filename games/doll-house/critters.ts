@@ -16,8 +16,9 @@ import { C, F, HOUSE_TUB_W, HOUSE_X, roomDesign, SLIDE_END, SLIDE_TOP } from "./
 import { GAME_ID, GROUND_Y, HOUSE_R, ROOM_COUNT, SNOWMAN_X, boing, critterLayer, critters, dragging, floatSprite, fx, game, inBox, noteTex, roomAt, rx, state, tappable, text, toRoot, toWorld, ui, winter, zTex } from "./scene";
 import type { XY } from "./scene";
 import { FLOOR, S, TUB_SCALE, TUB_X, ball, bed, bedStand, cake, carried, gate, itemOf, patch, radio, roomOf, saveLayout, slide, sofa, sofaStand, stove, table, toyBox, tubBack, tubFront, tubTop, vanity } from "./furniture";
-import { cafePortal, gardenPortal, gatePortal, hidePortal, mirrorPortal, spaPortal, toyPortal } from "./portals";
+import { bakeryPortal, cafePortal, gardenPortal, gatePortal, hidePortal, mirrorPortal, spaPortal, toyPortal } from "./portals";
 import { zoomTarget } from "./zoom";
+import { biteCake } from "./cake";
 import { grantWish, makeWish, showWishPlace, wish } from "./wishes";
 
 // --- Critters
@@ -350,7 +351,7 @@ export function drop(c: Critter, p: XY) {
     after = () => cafePortal(c);
   } else if (inBox(p, table, 8) || inBox(p, cake, 8)) {
     next = { room: roomOf(table), fx: fxAt(roomOf(table), table.x), spot: "floor" };
-    after = () => (boing(cake), munch(c));
+    after = () => (boing(cake), munch(c), biteCake());
   } else if (inBox(p, toyBox, 8)) {
     next = { room: roomOf(toyBox), fx: fxAt(roomOf(toyBox), beside(toyBox, 0.85)), spot: "floor" };
     after = toyPortal;
@@ -443,8 +444,11 @@ export const munch = (c: Critter) => {
 
 tappable(cake, () => {
   boing(cake);
-  roomReact(roomOf(table), munch);
+  let eaters = 0;
+  roomReact(roomOf(table), (c) => (eaters++, munch(c)));
+  if (eaters) biteCake();
   tone({ freq: 700, slideTo: 1000, duration: 0.12, type: "square", volume: 0.06 });
+  bakeryPortal();
 });
 export let ballBusy = false;
 tappable(ball, () => {
