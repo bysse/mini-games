@@ -13,7 +13,7 @@ import { pickWeather, type WeatherKind } from "./weather";
 import { GROUND_Y, NIGHT_KEY, SEASON, SNOWMAN_X, boing, critters, dragging, furnBack, fx, game, ground, hooks, place, rx, sky, startHold, state, tappable, tex, ui, weather, winter } from "./scene";
 import type { NightHold, XY } from "./scene";
 import { FLOOR, bed, drawLighting, lamps } from "./furniture";
-import { drop, isFree, type Critter } from "./critters";
+import { drop, isFree, tapCritter, type Critter } from "./critters";
 
 // --- Day / night, sky, grass and weather
 export const skyStars = Array.from({ length: 40 }, () => [Math.random(), Math.random() * 0.8, Math.random()] as const);
@@ -187,9 +187,9 @@ export function sunrise() {
     if (!c.sleeping || dragging(c)) return;
     setTimeout(() => {
       if (c.sprite.destroyed || !c.sleeping) return;
-      c.sleeping = false;
+      // Out of bed, the way a tap wakes it, so it isn't back asleep after a reload.
+      tapCritter(c);
       c.sprite.react("happy", 900);
-      void c.sprite.hop(18);
     }, 1200 + i * 300);
   });
   hooks.sunrise();
