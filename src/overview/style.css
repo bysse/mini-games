@@ -34,30 +34,6 @@ body {
     max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
-.title {
-  text-align: center;
-  margin: 16px auto 32px;
-}
-
-.title h1 {
-  display: inline-block;
-  margin: 0;
-  padding: 20px 28px;
-  font-size: clamp(52px, 13vw, 104px);
-  line-height: 0.9;
-  color: var(--paper);
-  background: var(--pink);
-  border: 6px solid var(--ink);
-  box-shadow: 6px 6px 0 var(--ink);
-  text-shadow: 4px 4px 0 var(--pink-dark);
-}
-
-.title p {
-  margin: 20px 0 0;
-  font-size: 30px;
-  color: var(--pink-dark);
-}
-
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 320px));
@@ -137,6 +113,7 @@ body {
 
 .lang-switch {
   display: flex;
+  margin-bottom: 32px;
   justify-content: center;
   gap: 16px;
   flex-wrap: wrap;

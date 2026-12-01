@@ -8,19 +8,15 @@ import { flags } from "./flags";
 import { addGrownupPanel } from "./grownups";
 
 const grid = document.getElementById("games")!;
-const heading = document.querySelector<HTMLElement>(".title h1")!;
-const tagline = document.querySelector<HTMLElement>(".title p")!;
 const langSwitch = document.getElementById("lang")!;
 
 function render() {
   const lang = getLang();
   const text = strings({
-    en: { heading: "MINI<br>GAMES", tagline: "pick a game ♥", best: "BEST", page: "Mini Games" },
-    sv: { heading: "MINI<br>SPEL", tagline: "välj ett spel ♥", best: "REKORD", page: "Minispel" },
+    en: { best: "BEST", page: "Mini Games" },
+    sv: { best: "REKORD", page: "Minispel" },
   });
   document.title = text.page;
-  heading.innerHTML = text.heading;
-  tagline.textContent = text.tagline;
 
   langSwitch.replaceChildren(
     ...languages.map((l) => {
@@ -80,7 +76,6 @@ function render() {
 function choose(lang: Lang) {
   setLang(lang);
   render();
-addGrownupPanel(render);
 }
 
 render();
