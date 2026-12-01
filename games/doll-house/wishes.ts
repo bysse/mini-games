@@ -29,7 +29,7 @@ export interface Wish {
   age: number;
 }
 /** Seconds between one wish ending (granted or faded) and the next. */
-export const WISH_GAP = 60;
+export const WISH_GAP = 25;
 /** How long a wish waits before drifting away. */
 export const WISH_LIFE = 40;
 export const thoughtTex = tex(drawThought());
