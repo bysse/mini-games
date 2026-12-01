@@ -493,8 +493,8 @@ export function danceParty(seconds = 4) {
 }
 
 /** The radio's stations, in tap order. Music plays from the start (after the first touch). */
-type Station = "calm" | "dance" | "off";
-const STATIONS: Station[] = ["calm", "dance", "off"];
+type Station = "calm" | "march" | "waltz" | "dance" | "off";
+const STATIONS: Station[] = ["calm", "march", "waltz", "dance", "off"];
 let station: Station = STATIONS.includes(load<Station>(`${GAME_ID}:radio`, "calm")) ? load<Station>(`${GAME_ID}:radio`, "calm") : "calm";
 let radioNote = 0;
 
@@ -516,7 +516,7 @@ tappable(radio, () => {
 /** Keeps the music in step with the station and day/night; notes drift up from the radio while it plays. */
 export function tickRadio(dt: number) {
   if (station === "off") return;
-  playMusic(station === "dance" ? "dance" : state.isNight ? "night" : "calm");
+  playMusic(station === "calm" ? (state.isNight ? "night" : "calm") : station);
   if ((radioNote -= dt) > 0 || state.dancing > 0) return;
   radioNote = station === "dance" ? rand(1, 2) : rand(3, 6);
   floatSprite(noteTex, radio.x + rand(-10, 16), radio.y - 32 * F, F);

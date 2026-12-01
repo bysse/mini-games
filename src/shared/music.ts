@@ -1,11 +1,13 @@
 /**
  * Gentle generated background music. Nothing is recorded: every few bars a new
  * little melody is made up over a simple chord loop, played twice, then
- * replaced, so it never gets stuck repeating. Three moods:
+ * replaced, so it never gets stuck repeating. Five moods:
  *
  *   calm   a soft music-box tune for the day
  *   night  slower and lower, a lullaby
  *   dance  bouncy, with bass and drums
+ *   march  a perky toy march, oom-pah
+ *   waltz  a swaying one-two-three
  *
  * Audio only starts after the first touch (see sound.ts) and pauses while the
  * page is hidden.
@@ -13,7 +15,7 @@
 import { pick, rand } from "./random";
 import { runningAudio } from "./sound";
 
-export type Mood = "calm" | "night" | "dance";
+export type Mood = "calm" | "night" | "dance" | "march" | "waltz";
 
 interface Voice {
   bpm: number;
@@ -28,12 +30,16 @@ interface Voice {
   ring: number;
   /** Reverb level. */
   wet: number;
+  /** Eighth notes per bar: 8 for four beats, 6 for a waltz's three. */
+  steps: number;
 }
 
 const VOICES: Record<Mood, Voice> = {
-  calm: { bpm: 84, key: 60, lead: "triangle", leadVol: 0.055, busy: 0.45, drums: false, ring: 2.5, wet: 0.25 },
-  night: { bpm: 58, key: 57, lead: "triangle", leadVol: 0.06, busy: 0.25, drums: false, ring: 5, wet: 0.5 },
-  dance: { bpm: 118, key: 62, lead: "square", leadVol: 0.022, busy: 0.6, drums: true, ring: 0.9, wet: 0.08 },
+  calm: { bpm: 84, key: 60, lead: "triangle", leadVol: 0.055, busy: 0.45, drums: false, ring: 2.5, wet: 0.25, steps: 8 },
+  night: { bpm: 58, key: 57, lead: "triangle", leadVol: 0.06, busy: 0.25, drums: false, ring: 5, wet: 0.5, steps: 8 },
+  dance: { bpm: 118, key: 62, lead: "square", leadVol: 0.022, busy: 0.6, drums: true, ring: 0.9, wet: 0.08, steps: 8 },
+  march: { bpm: 104, key: 65, lead: "square", leadVol: 0.02, busy: 0.7, drums: false, ring: 0.7, wet: 0.12, steps: 8 },
+  waltz: { bpm: 96, key: 67, lead: "sine", leadVol: 0.07, busy: 0.3, drums: false, ring: 3, wet: 0.35, steps: 6 },
 };
 
 /** Chord loops: [semitones from the key, minor?]. */
@@ -44,7 +50,6 @@ const LOOPS: [number, boolean][][] = [
   [[0, false], [5, false], [0, false], [7, false]],
 ];
 const PENTA = [0, 2, 4, 7, 9];
-const STEPS = 8; // eighth notes per bar
 const BARS = 4;
 
 const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
@@ -65,10 +70,11 @@ function compose(v: Voice): (number | null)[] {
   const scale = [...PENTA.map((p) => p - 12), ...PENTA, ...PENTA.map((p) => p + 12)];
   let i = 5 + Math.floor(rand(0, 4));
   const out: (number | null)[] = [];
+  const STEPS = v.steps;
   for (let s = 0; s < STEPS * BARS; s++) {
     const [root, minor] = loop[Math.floor(s / STEPS)];
     const inBar = s % STEPS;
-    const strong = inBar % 4 === 0;
+    const strong = STEPS === 6 ? inBar === 0 : inBar % 4 === 0;
     if (s === STEPS * BARS - 1 || (!strong && Math.random() > v.busy)) {
       out.push(null);
       continue;
@@ -137,6 +143,8 @@ function playStep(ac: AudioContext, v: Voice, t: number) {
       tune = compose(v);
     }
   }
+  const STEPS = v.steps;
+  if (step >= STEPS * BARS) step = 0;
   const [root, minor] = loop[Math.floor(step / STEPS)];
   const inBar = step % STEPS;
   const k = v.key;
@@ -151,6 +159,15 @@ function playStep(ac: AudioContext, v: Voice, t: number) {
     // An octave higher than the day bass: tablet speakers can't play that low.
     if (inBar === 0) note(ac, midi(k + root - 12), t, beat * 8, "triangle", 0.05);
     if (inBar % 2 === 0) note(ac, midi(k + root + chord[(inBar / 2) % 3]), t, beat * 4, "triangle", 0.025);
+  } else if (mood === "march") {
+    // Oom on the beat, pah on the off-beat, and a tiny snare tap on two and four.
+    if (inBar % 4 === 0) note(ac, midi(k + root - 24 + (inBar === 4 ? 7 : 0)), t, beat * 1.2, "triangle", 0.09);
+    if (inBar % 4 === 2) for (const c of chord) note(ac, midi(k + root + c), t, beat * 0.6, "triangle", 0.018);
+    if (inBar === 2 || inBar === 6) hat(ac, t);
+  } else if (mood === "waltz") {
+    // Bass on one, a soft chord on two and three.
+    if (inBar === 0) note(ac, midi(k + root - 24), t, beat * 4, "triangle", 0.08);
+    if (inBar === 2 || inBar === 4) for (const c of chord) note(ac, midi(k + root + c - 12), t, beat * 1.4, "sine", 0.02);
   } else {
     if (inBar === 0 || inBar === 4) note(ac, midi(k + root - 24), t, beat * 4, "triangle", 0.07);
     if (inBar % 2 === 1) note(ac, midi(k + root + chord[(inBar >> 1) % 3] + 12), t, beat * 1.5, "sine", 0.018);
@@ -163,7 +180,7 @@ function schedule() {
   if (!ac || !mood || document.hidden) return;
   if (!master) {
     master = ac.createGain();
-    master.gain.value = 0.6;
+    master.gain.value = 0.85;
     master.connect(ac.destination);
     // A soft room: the notes also go through a reverb made from fading noise.
     const verb = ac.createConvolver();
