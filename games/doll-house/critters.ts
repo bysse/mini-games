@@ -558,9 +558,29 @@ export function celebrateBirthdays() {
 }
 
 let birthdayTimer = 2;
+let welcomed = false;
+/** Back from Critter Clinic: whoever was just made better hops about happily. */
+function welcomeHealed() {
+  const now = Date.now();
+  critters
+    .filter((c) => c.owned.healed && now - c.owned.healed < 3 * 60 * 1000)
+    .forEach((c, i) => {
+      setTimeout(() => {
+        if (c.sprite.destroyed) return;
+        c.sprite.react("happy", 1500);
+        void c.sprite.hop(30);
+        floatHearts(fx, c.sprite.x, c.sprite.y - 40, { count: 5, spread: 24, scale: 2 });
+        chirp(c.owned.look, c.owned.name, { happy: true });
+      }, 800 + i * 600);
+    });
+}
 export let zTimer = 0;
 /** Critters breathe and blink; sleepers float z's; freshly pampered ones sparkle for a day; birthdays are celebrated now and then. */
 export function tickCritters(dt: number) {
+  if (!welcomed) {
+    welcomed = true;
+    welcomeHealed();
+  }
   if ((birthdayTimer -= dt) <= 0) {
     birthdayTimer = rand(40, 70);
     celebrateBirthdays();

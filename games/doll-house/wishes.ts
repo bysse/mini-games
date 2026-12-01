@@ -5,6 +5,7 @@ import { tone } from "@shared/sound";
 import { chirp } from "@shared/voice";
 import { ease, tween } from "@shared/tween";
 import { drawPackIcon } from "../pack-and-go/art";
+import { drawClinicIcon } from "../critter-clinic/art";
 import { tableCakeIcon } from "@shared/table-cake";
 import { vacationCandidates, vacationWeight, wantsVacations } from "@shared/vacation";
 import { C, drawCake, drawThought, drawWishIcon, THOUGHT_CENTER } from "./art";
@@ -19,7 +20,7 @@ import type { Critter } from "./critters";
 // cake, the slide, music). Tapping the bubble shows where; doing it makes the
 // critter extra happy. Wishes fade quietly if nobody notices: never sad, never a chore.
 
-export type WishKind = "bath" | "sleep" | "eat" | "slide" | "dance" | "vacation";
+export type WishKind = "bath" | "sleep" | "eat" | "slide" | "dance" | "vacation" | "sick";
 export interface Wish {
   c: Critter;
   kind: WishKind;
@@ -43,7 +44,13 @@ export const wishTargets: Record<WishKind, { room: () => number; thing: () => Sp
   dance: { room: () => roomOf(radio), thing: () => radio, icon: () => tex(drawWishIcon("dance")) },
   // Only when the house is crowded: granted by packing the suitcase in Pack & Go.
   vacation: { room: () => -1, thing: () => bed, icon: () => tex(drawWishIcon("vacation")) },
+  // Feeling poorly: made better in Critter Clinic.
+  sick: { room: () => -1, thing: () => bed, icon: () => tex(drawWishIcon("sick")) },
 };
+/** Chance that an ordinary wish is feeling poorly instead. */
+const SICK_CHANCE = 0.2;
+/** A critter made better in the clinic stays well this long. */
+const WELL_FOR = 60 * 60 * 1000;
 export let wish: Wish | null = null;
 export let wishTimer = 10; // seconds into a visit before the first wish: soon, kids are impatient
 
@@ -56,8 +63,11 @@ export function makeWish(forced?: { c?: Critter; kind?: WishKind }): boolean {
   const travellers = awake.filter((k) => going.has(k.owned.id));
   const c = forced?.c ?? (travellers.length ? weightedPick(travellers, (k) => vacationWeight(k.owned.look)) : awake[Math.floor(Math.random() * awake.length)]);
   if (!c) return false;
-  const kinds = (Object.keys(wishTargets) as WishKind[]).filter((k) => k !== "vacation" && !(k === "bath" && c.place.spot === "tub"));
-  const kind = forced?.kind ?? (going.has(c.owned.id) ? "vacation" : kinds[Math.floor(Math.random() * kinds.length)]);
+  const kinds = (Object.keys(wishTargets) as WishKind[]).filter((k) => k !== "vacation" && k !== "sick" && !(k === "bath" && c.place.spot === "tub"));
+  const canBeSick = !c.owned.healed || Date.now() - c.owned.healed > WELL_FOR;
+  const kind =
+    forced?.kind ??
+    (going.has(c.owned.id) ? "vacation" : canBeSick && Math.random() < SICK_CHANCE ? "sick" : kinds[Math.floor(Math.random() * kinds.length)]);
 
   const bubble = new Container();
   const cloud = new Sprite(thoughtTex);
@@ -93,6 +103,16 @@ export function showWishPlace(kind: WishKind) {
       icon: tex(drawPackIcon()),
       iconScale: 2.4,
       href: gameHref("pack-and-go", { ...from, critter: c.owned.id }),
+    });
+    return;
+  }
+  if (kind === "sick") {
+    // A doctor's bag over the critter opens Critter Clinic.
+    const c = wish!.c;
+    showPortal(c.sprite.x, c.sprite.y - 30 * C, {
+      icon: tex(drawClinicIcon()),
+      iconScale: 2.4,
+      href: gameHref("critter-clinic", { ...from, critter: c.owned.id }),
     });
     return;
   }

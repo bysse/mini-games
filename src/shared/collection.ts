@@ -16,6 +16,8 @@ export interface OwnedCritter {
   born: number;
   /** Last time it was pampered in the Critter Spa (ms since epoch). */
   pampered?: number;
+  /** Last time it was made better in Critter Clinic (ms since epoch). */
+  healed?: number;
 }
 
 const KEY = "collection";

@@ -747,9 +747,18 @@ export function drawButterfly(color: number, open = true): PixelArt {
 
 // --- Wish icons, drawn small for the thought bubble (shown at the bubble's own pixel size)
 
-export function drawWishIcon(kind: "bath" | "sleep" | "slide" | "dance" | "vacation"): PixelArt {
+export function drawWishIcon(kind: "bath" | "sleep" | "slide" | "dance" | "vacation" | "sick"): PixelArt {
   const a = new PixelArt(18, 15, 1);
-  if (kind === "bath") {
+  if (kind === "sick") {
+    // A thermometer, tilted, with a warm red bulb.
+    const red = 0xff5a72;
+    a.poly([[12, 0], [15, 2], [7, 11], [5, 9]], white);
+    a.circle(5, 11.5, 3, red);
+    a.outline();
+    a.line(6, 10, 12, 3, red);
+    a.set(4, 11, light(red, 0.5));
+    for (const [x, y] of [[13, 4], [11, 6], [9, 8]] as const) a.set(x, y, ink);
+  } else if (kind === "bath") {
     const foam = 0xf6fbff;
     a.circle(5, 4.5, 2.6, foam).circle(9, 3, 3, foam).circle(13, 4.5, 2.6, foam); // bubbles
     a.rect(1, 6, 16, 5, palette.paper).ellipse(9, 10, 8, 3.5, palette.paper); // tub
