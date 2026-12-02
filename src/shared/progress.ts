@@ -4,6 +4,7 @@
  * Critters, postcards and the Doll House are only cleared by "start over".
  */
 import { BROODERS_KEY, HATCHES_KEY, nestsResting } from "../../games/egg-hatchery/limit";
+import { BASKET_KEY, countKinds, readBasket } from "./basket";
 import { getCollection } from "./collection";
 import type { Lang } from "./i18n";
 import { keys, load, remove } from "./storage";
@@ -51,12 +52,11 @@ export const PROGRESS: Progress[] = [
   },
   {
     id: "garden",
-    keys: ["garden:plots", "garden:basket"],
+    keys: ["garden:plots", BASKET_KEY],
     summary: (l) => {
       const plots = load<{ plant: string | null }[]>("garden:plots", []);
       const planted = Array.isArray(plots) ? plots.filter((p) => p?.plant).length : 0;
-      const basket = load<Record<string, number>>("garden:basket", {});
-      const picked = basket && typeof basket === "object" ? Object.values(basket).reduce((n, v) => n + (v > 0 ? v : 0), 0) : 0;
+      const picked = countKinds(readBasket());
       if (!planted && !picked) return null;
       return say(l, `${planted} PLANTED, ${picked} PICKED`, `${planted} PLANTERADE, ${picked} SKÖRDADE`);
     },

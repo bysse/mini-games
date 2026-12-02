@@ -5,6 +5,7 @@ import { param } from "@shared/nav";
 import { rand } from "@shared/random";
 import { tone } from "@shared/sound";
 import { chirp } from "@shared/voice";
+import { countKinds, readBasket, takeAllFromBasket, takeFromBasket } from "@shared/basket";
 import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
@@ -22,15 +23,7 @@ import type { Critter } from "./critters";
 
 export const FOODS = ["carrot", "strawberry", "pumpkin"] as const satisfies readonly PlantKind[];
 export const FLOWERS = ["tulip", "sunflower"] as const satisfies readonly PlantKind[];
-/** The Garden's basket (shared storage key). */
-export const BASKET_KEY = "garden:basket";
 export const PARTY_MIN_FOOD = 3;
-export type Basket = Partial<Record<PlantKind, number>>;
-export const readBasket = (): Basket => {
-  const b = load<Basket>(BASKET_KEY, {});
-  return b && typeof b === "object" ? b : {};
-};
-export const countKinds = (b: Basket, kinds: readonly PlantKind[]) => kinds.reduce((n, k) => n + Math.max(0, b[k] ?? 0), 0);
 
 export const partyBack = new Container(); // blanket and food, under the critters
 world.addChildAt(partyBack, world.getChildIndex(ground) + 1);
@@ -117,7 +110,7 @@ export function startParty() {
   blanket.position.set(PARTY_CX, BLANKET_Y);
   partyBack.addChild(blanket);
   partyBits = [blanket];
-  const foods = FOODS.flatMap((k) => Array<PlantKind>(Math.max(0, basket[k] ?? 0)).fill(k)).slice(0, 10);
+  const foods = FOODS.flatMap((k) => Array<PlantKind>(basket[k] ?? 0).fill(k)).slice(0, 10);
   const perRow = Math.ceil(foods.length / 2);
   partyFoods = foods.map((kind, i) => {
     const row = i < perRow ? 0 : 1;
@@ -135,7 +128,7 @@ export function startParty() {
     makeFoodDraggable(food);
     return food;
   });
-  const flowers = FLOWERS.flatMap((k) => Array<PlantKind>(Math.min(2, Math.max(0, basket[k] ?? 0))).fill(k)).slice(0, 4);
+  const flowers = FLOWERS.flatMap((k) => Array<PlantKind>(Math.min(2, basket[k] ?? 0)).fill(k)).slice(0, 4);
   const corners: XY[] = [
     { x: PARTY_CX - 150, y: BLANKET_Y - 34 },
     { x: PARTY_CX + 150, y: BLANKET_Y - 34 },
@@ -203,9 +196,7 @@ export function makeFoodDraggable(food: PartyFood) {
 export function feed(c: Critter, food: PartyFood) {
   partyFoods = partyFoods.filter((f) => f !== food);
   food.sprite.destroy();
-  const basket = readBasket();
-  basket[food.kind] = Math.max(0, (basket[food.kind] ?? 0) - 1);
-  save(BASKET_KEY, basket);
+  takeFromBasket(food.kind);
   c.sprite.react("munch", 900);
   void c.sprite.hop(24);
   floatHearts(fx, c.sprite.x, c.sprite.y - 40, { count: 4, spread: 20, scale: 1.8 });
@@ -222,13 +213,10 @@ export function finale() {
   state.dancing = 0;
   danceParty();
   // The flowers go home in the vase.
-  const basket = readBasket();
-  const picked = FLOWERS.flatMap((k) => Array<string>(Math.max(0, basket[k] ?? 0)).fill(k));
+  const picked = takeAllFromBasket(FLOWERS);
   if (picked.length) {
     vaseFlowers = [...vaseFlowers, ...picked].slice(-5);
     save(VASE_KEY, vaseFlowers);
-    for (const k of FLOWERS) basket[k] = 0;
-    save(BASKET_KEY, basket);
     refreshVase();
   }
   setTimeout(endParty, 3200);

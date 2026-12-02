@@ -1,6 +1,7 @@
 import "@shared/base.css";
 import { Container, Graphics, Rectangle, Sprite, type Texture, Ticker } from "pixi.js";
 import { createGame } from "@shared/app";
+import { addToBasket, countKinds, readBasket } from "@shared/basket";
 import { addBackButton } from "@shared/chrome";
 import { getCollection, type OwnedCritter } from "@shared/collection";
 import { CritterSprite } from "@shared/critter-sprite";
@@ -63,7 +64,6 @@ interface PlotState {
   wateredAt: number | null;
 }
 const PLOTS_KEY = `${GAME_ID}:plots`;
-const BASKET_KEY = `${GAME_ID}:basket`;
 const PLOT_COUNT = 6;
 
 function loadPlots(): PlotState[] {
@@ -75,7 +75,6 @@ function loadPlots(): PlotState[] {
   });
 }
 const state = loadPlots();
-const basket = load<Partial<Record<PlantKind, number>>>(BASKET_KEY, {});
 const saveAll = () => save(PLOTS_KEY, state);
 
 /** Has a watered plant finished growing its next stage? */
@@ -200,7 +199,8 @@ ui.addChild(basketPile, basketSprite);
 // With enough food in the basket it becomes the way to the picnic in the Doll House.
 const PICNIC_FOODS: PlantKind[] = ["carrot", "strawberry", "pumpkin"];
 const PICNIC_MIN = 3;
-const picnicReady = () => PICNIC_FOODS.reduce((n, k) => n + (basket[k] ?? 0), 0) >= PICNIC_MIN;
+// The basket is read fresh each time: the picnic may have eaten some since this page loaded.
+const picnicReady = () => countKinds(readBasket(), PICNIC_FOODS) >= PICNIC_MIN;
 function goPicnic() {
   tone({ freq: 660, slideTo: 1320, duration: 0.18, type: "square", volume: 0.07 });
   location.href = "../doll-house/?picnic=1";
@@ -221,6 +221,7 @@ const refreshBadge = () => (goBadge.visible = picnicReady());
 function drawPile() {
   basketPile.removeChildren().forEach((c) => c.destroy());
   // Up to eight of the most-picked kinds peek out of the basket.
+  const basket = readBasket();
   const items = PLANTS.flatMap((k) => Array<PlantKind>(Math.min(3, basket[k] ?? 0)).fill(k)).slice(0, 8);
   items.forEach((k, i) => {
     const s = new Sprite(produceTex(k));
@@ -232,6 +233,12 @@ function drawPile() {
 }
 drawPile();
 refreshBadge();
+// Back from the picnic with the back gesture: the page comes back as it was, so show what's left.
+window.addEventListener("pageshow", (e) => {
+  if (!e.persisted) return;
+  drawPile();
+  refreshBadge();
+});
 
 // --- Layout
 
@@ -389,8 +396,7 @@ function harvest(i: number) {
   s.wateredAt = null;
   saveAll();
   refresh(i);
-  basket[kind] = (basket[kind] ?? 0) + 1;
-  save(BASKET_KEY, basket);
+  addToBasket(kind);
   // Pop! It flies into the basket.
   const item = new Sprite(produceTex(kind));
   item.anchor.set(0.5);
@@ -468,7 +474,7 @@ if (import.meta.env.DEV) {
       return state.map((s) => ({ ...s }));
     },
     get basket() {
-      return { ...basket };
+      return readBasket();
     },
     /** Pretend time passed: every watered plant grows now. */
     hurry: () => state.forEach((s) => s.wateredAt !== null && (s.wateredAt -= GROW_MS)),

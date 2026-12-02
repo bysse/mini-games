@@ -62,6 +62,7 @@ games/<id>/art.ts       pixel art for the game
 | `tween.ts`        | Promise-based tweens with easings; pass an `owner` to stop when it's destroyed |
 | `sound.ts`        | Synthesised blips via Web Audio (auto-unlocked on first touch)               |
 | `storage.ts`      | Safe localStorage + best scores (`lowerIsBetter` for moves/time)             |
+| `basket.ts`       | The Garden's basket of picked harvest: read it, count it, add to it and take from it (Garden, Bakery, the Doll House picnic, the progress summary); always reads storage fresh |
 | `table-cake.ts`   | The Bakery's finished cake waiting on the Doll House kitchen table (small pixel art), bites taken out until it's eaten; `tableCakeIcon()` shrinks it for the eat wish's bubble |
 | `random.ts`, `math.ts` | Small helpers                                                           |
 | `base.css`        | Full-screen, no-scroll, no-zoom page styles for game pages                   |

@@ -6,6 +6,7 @@
 import "@shared/base.css";
 import { Container, Graphics, Sprite, Texture, Ticker } from "pixi.js";
 import { createGame } from "@shared/app";
+import { readBasket } from "@shared/basket";
 import { addBackButton } from "@shared/chrome";
 import { getCollection } from "@shared/collection";
 import { randomLook } from "@shared/critter";
@@ -18,7 +19,6 @@ import { artTexture } from "@shared/pixel";
 import type { PixelArt } from "@shared/pixel-draw";
 import { pick, rand } from "@shared/random";
 import { tone } from "@shared/sound";
-import { load } from "@shared/storage";
 import { saveTableCake } from "@shared/table-cake";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
@@ -288,8 +288,8 @@ function puff(x: number, y: number) {
 
 /** Garden harvest picked so far shows up as bonus toppings (nothing gets used up). */
 function harvested(): PlantKind[] {
-  const basket = load<Partial<Record<PlantKind, number>>>("garden:basket", {});
-  return PLANTS.filter((k) => basket && typeof basket === "object" && (basket[k] ?? 0) > 0);
+  const basket = readBasket();
+  return PLANTS.filter((k) => (basket[k] ?? 0) > 0);
 }
 
 let board: Board | null = null;
