@@ -8,6 +8,7 @@ import { draggable } from "@shared/drag";
 import { confettiRain, floatHearts, sparkleBurst } from "@shared/effects";
 import { common, strings } from "@shared/i18n";
 import { backHref, critterParam } from "@shared/nav";
+import { tellHouse } from "@shared/news";
 import { artTexture } from "@shared/pixel";
 import type { PixelArt } from "@shared/pixel-draw";
 import { rand } from "@shared/random";
@@ -480,7 +481,10 @@ function coolTick(dt: number) {
 function celebrate() {
   if (state !== "care") return;
   state = "party";
-  if (patient !== STARTER) updateCritter(patient.id, { healed: Date.now() });
+  if (patient !== STARTER) {
+    updateCritter(patient.id, { healed: Date.now() });
+    tellHouse("healed", patient.id);
+  }
   // The star sticker flies down onto the fur.
   const s = sprite(T.sticker, PX, CX, -60);
   fx.addChild(s);

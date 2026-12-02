@@ -4,6 +4,7 @@ import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
 import { getCollection, updateCritter } from "@shared/collection";
 import { critterParam } from "@shared/nav";
+import { tellHouse } from "@shared/news";
 import type { CritterLook } from "@shared/critter";
 import { CritterSprite } from "@shared/critter-sprite";
 import { draggable } from "@shared/drag";
@@ -649,7 +650,10 @@ function celebrate() {
   state = "party";
   arrows.forEach((a) => (a.visible = false));
   const cared = critters[index];
-  if (cared !== STARTER) updateCritter(cared.id, { pampered: Date.now() });
+  if (cared !== STARTER) {
+    updateCritter(cared.id, { pampered: Date.now() });
+    tellHouse("pampered", cared.id);
+  }
   [784, 988, 1175, 1568, 1319, 1568].forEach((f, i) =>
     setTimeout(() => tone({ freq: f, duration: 0.14, type: "square", volume: 0.07 }), i * 120),
   );

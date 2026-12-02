@@ -1,8 +1,9 @@
 import { Point, Rectangle, Sprite } from "pixi.js";
-import type { OwnedCritter } from "@shared/collection";
+import { getCollection, type OwnedCritter } from "@shared/collection";
 import { CritterSprite } from "@shared/critter-sprite";
 import { draggable } from "@shared/drag";
 import { floatHearts, partyColors, sparkleBurst } from "@shared/effects";
+import { takeNews, type News } from "@shared/news";
 import { rand } from "@shared/random";
 import { isBirthday } from "@shared/season";
 import { playMusic, stopMusic, musicMood } from "@shared/music";
@@ -559,27 +560,66 @@ export function celebrateBirthdays() {
 
 let birthdayTimer = 2;
 let welcomed = false;
-/** Back from Critter Clinic: whoever was just made better hops about happily. */
-function welcomeHealed() {
-  const now = Date.now();
-  critters
-    .filter((c) => c.owned.healed && now - c.owned.healed < 3 * 60 * 1000)
-    .forEach((c, i) => {
+/**
+ * Back from another game: whoever was made better in Critter Clinic or pampered
+ * in Critter Spa hops about happily (and if that was just what they wished
+ * for, the wish comes true).
+ */
+function welcomeBack(news: News[]) {
+  const seen = new Set<string>();
+  news
+    .filter((n) => !seen.has(n.kind + n.critter) && seen.add(n.kind + n.critter))
+    .map((n) => ({ kind: n.kind, c: critters.find((k) => k.owned.id === n.critter) }))
+    .forEach(({ kind, c }, i) => {
+      if (!c) return;
       setTimeout(() => {
         if (c.sprite.destroyed) return;
-        c.sprite.react("happy", 1500);
+        const wished = kind === "healed" ? "sick" : "bath";
+        if (wish?.c === c && wish.kind === wished) return grantWish(c, wished);
+        if (!c.sleeping) c.sprite.react("happy", 1500);
         void c.sprite.hop(30);
         floatHearts(fx, c.sprite.x, c.sprite.y - 40, { count: 5, spread: 24, scale: 2 });
+        if (kind === "pampered") sparkleBurst(fx, c.sprite.x, c.sprite.y - 10, { count: 10, dist: 60, colors: [palette.sky, palette.paper, palette.lavender], scale: 2.2 });
         chirp(c.owned.look, c.owned.name, { happy: true });
       }, 800 + i * 600);
     });
 }
+
+/**
+ * Catch up with the collection when the browser shows this page again from its
+ * cache (a back gesture): fresh details (names, pampered, healed) for everyone
+ * and newcomers moved in. A critter that left or changed its look needs the
+ * house rebuilt, so that reloads the page instead. False if it's reloading.
+ */
+function catchUp(): boolean {
+  const fresh = new Map(getCollection().filter((o) => o && o.look).map((o) => [o.id, o]));
+  const look = (o: OwnedCritter) => JSON.stringify(o.look);
+  if (critters.some((c) => !fresh.has(c.owned.id) || look(fresh.get(c.owned.id)!) !== look(c.owned))) {
+    location.reload();
+    return false;
+  }
+  for (const c of critters) c.owned = fresh.get(c.owned.id)!;
+  const known = new Set(critters.map((c) => c.owned.id));
+  const newcomers = [...fresh.values()].filter((o) => !known.has(o.id));
+  newcomers.forEach(addCritterToHouse);
+  if (newcomers.length) savePlaces();
+  return true;
+}
+
+/** The house comes back into view from the browser's cache: catch up, then welcome the news. */
+export function comeBack() {
+  if (catchUp()) welcomeBack(takeNews());
+}
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) comeBack();
+});
+
 export let zTimer = 0;
 /** Critters breathe and blink; sleepers float z's; freshly pampered ones sparkle for a day; birthdays are celebrated now and then. */
 export function tickCritters(dt: number) {
   if (!welcomed) {
     welcomed = true;
-    welcomeHealed();
+    welcomeBack(takeNews());
   }
   if ((birthdayTimer -= dt) <= 0) {
     birthdayTimer = rand(40, 70);

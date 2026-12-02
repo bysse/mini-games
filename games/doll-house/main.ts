@@ -32,7 +32,7 @@ import { updateZoomUi, zoomTo } from "./zoom";
 import { makeWish, thoughtTex, tickWish, wish } from "./wishes";
 import { tripPickerState } from "./trip";
 import type { WishKind } from "./wishes";
-import { addCritterToHouse, places, savePlaces, startIdle, startStroll, type IdleKind, tickCritters, tickRadio, tickDance, tickFriends, tickWander, validPlace } from "./critters";
+import { addCritterToHouse, comeBack, places, savePlaces, startIdle, startStroll, type IdleKind, tickCritters, tickRadio, tickDance, tickFriends, tickWander, validPlace } from "./critters";
 import { partyFoods, picnic, startParty, tickPicnic, vaseFlowers } from "./picnic";
 import { mailUp, mailbox, postcardLayer, tickMail } from "./mail";
 import { drawGround, tickSeason } from "./seasons";
@@ -150,6 +150,8 @@ if (import.meta.env.DEV) {
     get tripPicker() {
       return tripPickerState();
     },
+    /** What the house does when the browser shows it again from its cache (after a back gesture). */
+    comeBack: () => comeBack(),
     get wishing() {
       if (!wish) return null;
       const b = wish.bubble;
