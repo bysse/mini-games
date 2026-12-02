@@ -12,7 +12,6 @@ import { artTexture } from "@shared/pixel";
 import type { PixelArt } from "@shared/pixel-draw";
 import { rand } from "@shared/random";
 import { tone } from "@shared/sound";
-import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { messageCard, panel } from "@shared/ui";
@@ -49,8 +48,6 @@ import {
  * The right tool on the critter fixes it; a wrong one just tickles. Nothing
  * is scary and nothing can go wrong. All better: a star sticker, and back home.
  */
-
-const GAME_ID = "critter-clinic";
 
 const text = strings({
   en: { title: "Critter Clinic", better: "ALL BETTER!", happy: (n: string) => `${n} FEELS GREAT!`, home: "HOME" },
@@ -138,10 +135,10 @@ back.addChild(sign, bed);
 
 const collection = getCollection().filter((c) => c && c.look);
 const critters = collection.length ? collection : [STARTER];
-const LAST_KEY = `${GAME_ID}:last`;
-const wanted = critterParam() ?? load<string | null>(LAST_KEY, null);
-const patient = critters[Math.max(0, critters.findIndex((c) => c.id === wanted))];
-save(LAST_KEY, patient.id);
+// The Doll House sends the critter that feels poorly; from the overview, anyone may be.
+const wanted = critterParam();
+const sent = critters.find((c) => c.id === wanted);
+const patient = sent ?? critters[Math.floor(Math.random() * critters.length)];
 
 const critter = new CritterSprite(patient.look, PX);
 critter.position.set(CX, CY);

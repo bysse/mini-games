@@ -4,6 +4,7 @@ import { critters } from "../games/critter-match/art";
 import { drawEgg, eggFor } from "../games/egg-hatchery/art";
 import { drawCritter } from "./shared/critter";
 import { drawSpaIcon } from "../games/critter-spa/art";
+import { drawClinicIcon } from "../games/critter-clinic/art";
 import { drawHouseIcon } from "../games/doll-house/art";
 import { drawWayHomeCard } from "../games/way-home/art";
 import { drawCafeIcon } from "../games/critter-cafe/art";
@@ -92,6 +93,16 @@ export const games: GameInfo[] = [
         pattern: "none",
       }),
     color: palette.mint,
+  },
+  {
+    id: "critter-clinic",
+    title: { en: "Critter Clinic", sv: "Djurdoktorn" },
+    description: {
+      en: "A critter feels poorly. Pick the right thing to make it better!",
+      sv: "Ett djur mår dåligt. Välj rätt sak så blir det friskt!",
+    },
+    icon: () => drawClinicIcon().toCanvas(),
+    color: palette.peach,
   },
   {
     id: "critter-match",

@@ -16,7 +16,7 @@ import { showTripPicker } from "./trip";
 import { zoomTo } from "./zoom";
 import type { Critter } from "./critters";
 
-// --- Wishes: about once a minute a critter dreams of something (a bath, a nap,
+// --- Wishes: every little while a critter dreams of something (a bath, a nap,
 // cake, the slide, music). Tapping the bubble shows where; doing it makes the
 // critter extra happy. Wishes fade quietly if nobody notices: never sad, never a chore.
 
@@ -30,7 +30,7 @@ export interface Wish {
   age: number;
 }
 /** Seconds between one wish ending (granted or faded) and the next. */
-export const WISH_GAP = 25;
+export const WISH_GAP = 10;
 /** How long a wish waits before drifting away. */
 export const WISH_LIFE = 40;
 export const thoughtTex = tex(drawThought());
