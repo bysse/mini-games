@@ -2,12 +2,13 @@ import "@shared/base.css";
 import { Container, FederatedPointerEvent, Graphics, Sprite, type Texture, Ticker } from "pixi.js";
 import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
-import { getCollection, type OwnedCritter } from "@shared/collection";
+import type { OwnedCritter } from "@shared/collection";
 import type { Species } from "@shared/critter";
 import { CritterSprite } from "@shared/critter-sprite";
 import { confettiRain, floatHearts, sparkleBurst } from "@shared/effects";
 import { strings } from "@shared/i18n";
 import { critterParams } from "@shared/nav";
+import { critterChoices } from "@shared/pick-critter";
 import { artTexture } from "@shared/pixel";
 import { dark } from "@shared/pixel-draw";
 import { pick, rand, shuffle } from "@shared/random";
@@ -275,8 +276,7 @@ const STARTER: OwnedCritter = {
   source: "made",
   born: 0,
 };
-const owned = getCollection().filter((c) => c && c.look);
-const pool0 = owned.length ? owned : [STARTER];
+const pool0 = critterChoices(STARTER);
 
 /**
  * How a species flies: heavy ones arc fast and land with a big splash, light

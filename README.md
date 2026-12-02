@@ -67,6 +67,7 @@ games/<id>/art.ts       pixel art for the game
 | `sound.ts`        | Synthesised blips via Web Audio (auto-unlocked on first touch)               |
 | `storage.ts`      | Safe localStorage + best scores (`lowerIsBetter` for moves/time)             |
 | `basket.ts`       | The Garden's basket of picked harvest: read it, count it, add to it and take from it (Garden, Bakery, the Doll House picnic, the progress summary); always reads storage fresh |
+| `pick-critter.ts` | The critter a game plays with: `pickCritter({ starter, only, remember, otherwise })` takes `?critter=`, else the game's last one (`rememberCritter()`), else the first or a random one of those allowed, falling back to the game's own starter critter; `critterChoices()` for the list alone |
 | `news.ts`         | Notes games leave for the Doll House (`tellHouse("healed" \| "pampered", critterId)`); the house reads and clears them (`takeNews()`) when it opens or comes back from the browser's page cache |
 | `table-cake.ts`   | The Bakery's finished cake waiting on the Doll House kitchen table (small pixel art), bites taken out until it's eaten; `tableCakeIcon()` shrinks it for the eat wish's bubble |
 | `random.ts`, `math.ts` | Small helpers                                                           |

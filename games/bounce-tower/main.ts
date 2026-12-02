@@ -2,13 +2,13 @@ import "@shared/base.css";
 import { Container, FederatedPointerEvent, Graphics, Sprite, type Texture, Ticker } from "pixi.js";
 import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
-import { getCollection, type OwnedCritter } from "@shared/collection";
+import type { OwnedCritter } from "@shared/collection";
 import { drawCritter, type CritterLook } from "@shared/critter";
 import { CritterSprite, critterTexture } from "@shared/critter-sprite";
 import { confettiRain, floatHearts, sparkleBurst, sparkleTexture } from "@shared/effects";
 import { strings } from "@shared/i18n";
 import { clamp } from "@shared/math";
-import { critterParam } from "@shared/nav";
+import { pickCritter, rememberCritter } from "@shared/pick-critter";
 import { artTexture } from "@shared/pixel";
 import { EMPTY, mix } from "@shared/pixel-draw";
 import { pick, rand } from "@shared/random";
@@ -81,11 +81,9 @@ const STARTER: OwnedCritter = {
   source: "made",
   born: 0,
 };
-const owned = getCollection().filter((c) => c && c.look);
-const critters = owned.length ? owned : [STARTER];
-const LAST_KEY = `${GAME_ID}:last`;
-const wanted = critterParam() ?? load<string | null>(LAST_KEY, null);
-let index = Math.max(0, critters.findIndex((c) => c.id === wanted));
+const picked = pickCritter({ starter: STARTER, remember: GAME_ID });
+const critters = picked.critters;
+let index = picked.index;
 const who = () => critters[index];
 
 /** Distance from the critter's centre to the bottom of its art, in design units. */
@@ -365,7 +363,7 @@ game.onResize(() => layoutUi());
 function switchCritter() {
   if (state !== "play") return;
   index = (index + 1) % critters.length;
-  save(LAST_KEY, who().id);
+  rememberCritter(GAME_ID, who());
   const next = new CritterSprite(who().look, C);
   foot = footOffset(who().look);
   next.y = -foot;
@@ -584,7 +582,7 @@ function step(dt: number) {
 
 // --- Start
 
-save(LAST_KEY, who().id);
+rememberCritter(GAME_ID, who());
 buildRound();
 chirp(who().look, who().name);
 

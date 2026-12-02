@@ -2,17 +2,16 @@ import "@shared/base.css";
 import { Container, FederatedPointerEvent, Graphics, Sprite, Ticker } from "pixi.js";
 import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
-import { getCollection, type OwnedCritter } from "@shared/collection";
+import type { OwnedCritter } from "@shared/collection";
 import { CritterSprite, critterTexture } from "@shared/critter-sprite";
 import { confettiRain, floatHearts, sparkleBurst, sparkleTexture } from "@shared/effects";
 import { strings } from "@shared/i18n";
 import { playMusic } from "@shared/music";
-import { critterParam } from "@shared/nav";
+import { pickCritter, rememberCritter } from "@shared/pick-critter";
 import { artTexture } from "@shared/pixel";
 import { light, mix, PixelArt } from "@shared/pixel-draw";
 import { pick, rand } from "@shared/random";
 import { tone } from "@shared/sound";
-import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { IconButton } from "@shared/ui";
@@ -71,11 +70,9 @@ const STARTER: OwnedCritter = {
   source: "made",
   born: 0,
 };
-const starry = getCollection().filter((c) => c?.look?.pattern === "stars");
-const critters = starry.length ? starry : [STARTER];
-const LAST_KEY = `${GAME_ID}:last`;
-const wanted = critterParam() ?? load<string | null>(LAST_KEY, null);
-let index = Math.max(0, critters.findIndex((c) => c.id === wanted));
+const picked = pickCritter({ starter: STARTER, only: (c) => c.look.pattern === "stars", remember: GAME_ID });
+const critters = picked.critters;
+let index = picked.index;
 const who = () => critters[index];
 
 let critter = new CritterSprite(who().look, C);
@@ -494,7 +491,7 @@ ui.addChild(hud, switchBtn, hand);
 function switchCritter() {
   if (current >= 0) return;
   index = (index + 1) % critters.length;
-  save(LAST_KEY, who().id);
+  rememberCritter(GAME_ID, who());
   const next = new CritterSprite(who().look, C);
   next.position.copyFrom(critter.position);
   critterLayer.addChild(next);
@@ -614,7 +611,7 @@ function suggestion(): [number, number] | null {
 // --- Start
 
 game.onResize(() => layout());
-save(LAST_KEY, who().id);
+rememberCritter(GAME_ID, who());
 newConstellation();
 chirp(who().look, who().name);
 

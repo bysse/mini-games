@@ -2,18 +2,17 @@ import "@shared/base.css";
 import { Container, FederatedPointerEvent, Graphics, Sprite, Texture, type Ticker } from "pixi.js";
 import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
-import { getCollection, type OwnedCritter } from "@shared/collection";
+import type { OwnedCritter } from "@shared/collection";
 import type { CritterLook } from "@shared/critter";
 import { CritterSprite, critterTexture } from "@shared/critter-sprite";
 import { floatHearts, sparkleBurst } from "@shared/effects";
 import { strings } from "@shared/i18n";
 import { playMusic } from "@shared/music";
-import { critterParam } from "@shared/nav";
+import { pickCritter, rememberCritter } from "@shared/pick-critter";
 import { artTexture } from "@shared/pixel";
 import { mix } from "@shared/pixel-draw";
 import { pick, rand, shuffle } from "@shared/random";
 import { tone } from "@shared/sound";
-import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { IconButton } from "@shared/ui";
@@ -95,11 +94,9 @@ const STARTER: OwnedCritter = {
   born: 0,
 };
 const isDragon = (look: CritterLook) => look.species === "dragon";
-const dragons = getCollection().filter((c) => c?.look && isDragon(c.look));
-const critters = dragons.length ? dragons : [STARTER];
-const LAST_KEY = `${GAME_ID}:last`;
-const wanted = critterParam() ?? load<string | null>(LAST_KEY, null);
-let index = Math.max(0, critters.findIndex((c) => c.id === wanted));
+const picked = pickCritter({ starter: STARTER, only: (c) => isDragon(c.look), remember: GAME_ID });
+const critters = picked.critters;
+let index = picked.index;
 const who = () => critters[index];
 
 // --- The dragon: the critter with flapping wings, flying from lantern to lantern.
@@ -817,7 +814,7 @@ async function nextGarden() {
 
 function switchCritter() {
   index = (index + 1) % critters.length;
-  save(LAST_KEY, who().id);
+  rememberCritter(GAME_ID, who());
   const next = new Dragon(who().look);
   next.position.copyFrom(dragon.position);
   next.home = dragon.home;
@@ -859,7 +856,7 @@ game.onResize(() => {
 curtain.alpha = 0;
 // The fade-out curtain must never catch taps meant for the buttons under it.
 curtain.eventMode = "none";
-save(LAST_KEY, who().id);
+rememberCritter(GAME_ID, who());
 playMusic("night");
 chirp(who().look, who().name);
 

@@ -2,14 +2,13 @@ import "@shared/base.css";
 import { Container, FederatedPointerEvent, Graphics, Sprite, Texture, Ticker } from "pixi.js";
 import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
-import { getCollection, type OwnedCritter } from "@shared/collection";
+import type { OwnedCritter } from "@shared/collection";
 import { CritterSprite, critterTexture } from "@shared/critter-sprite";
 import { confettiRain, floatHearts, sparkleBurst, sparkleTexture } from "@shared/effects";
 import { strings } from "@shared/i18n";
-import { critterParam } from "@shared/nav";
+import { pickCritter, rememberCritter } from "@shared/pick-critter";
 import { artTexture } from "@shared/pixel";
 import { pick, rand } from "@shared/random";
-import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { IconButton } from "@shared/ui";
@@ -60,11 +59,9 @@ const STARTER: OwnedCritter = {
   source: "made",
   born: 0,
 };
-const shiny = getCollection().filter((c) => c?.look?.shiny === true);
-const critters = shiny.length ? shiny : [STARTER];
-const LAST_KEY = `${GAME_ID}:last`;
-const wanted = critterParam() ?? load<string | null>(LAST_KEY, null);
-let index = Math.max(0, critters.findIndex((c) => c.id === wanted));
+const picked = pickCritter({ starter: STARTER, only: (c) => c.look.shiny === true, remember: GAME_ID });
+const critters = picked.critters;
+let index = picked.index;
 const who = () => critters[index];
 
 const rider = new Container();
@@ -372,7 +369,7 @@ async function party() {
 function switchCritter() {
   if (state === "party") return;
   index = (index + 1) % critters.length;
-  save(LAST_KEY, who().id);
+  rememberCritter(GAME_ID, who());
   const next = new CritterSprite(who().look, C);
   rider.addChild(next);
   critter.destroy({ children: true });
@@ -437,7 +434,7 @@ window.addEventListener("pointercancel", lift);
 // --- Start
 
 game.onResize(() => layout());
-save(LAST_KEY, who().id);
+rememberCritter(GAME_ID, who());
 chirp(who().look, who().name);
 
 let twinkleT = 0;

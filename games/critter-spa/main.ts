@@ -2,10 +2,8 @@ import "@shared/base.css";
 import { Container, Graphics, Point, Rectangle, Sprite, Texture } from "pixi.js";
 import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
-import { getCollection, updateCritter } from "@shared/collection";
-import { critterParam } from "@shared/nav";
+import { updateCritter, type OwnedCritter } from "@shared/collection";
 import { tellHouse } from "@shared/news";
-import type { CritterLook } from "@shared/critter";
 import { CritterSprite } from "@shared/critter-sprite";
 import { draggable } from "@shared/drag";
 import { common, strings } from "@shared/i18n";
@@ -15,7 +13,7 @@ import type { PixelArt } from "@shared/pixel-draw";
 import { pick, rand } from "@shared/random";
 import { tone } from "@shared/sound";
 import { chirp } from "@shared/voice";
-import { load, save } from "@shared/storage";
+import { pickCritter, rememberCritter } from "@shared/pick-critter";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { IconButton, label, messageCard, panel } from "@shared/ui";
@@ -60,18 +58,12 @@ const text = strings({
 document.title = text.title;
 
 /** Used when the shared collection is empty, so the game always works. */
-const STARTER = {
+const STARTER: OwnedCritter = {
   id: "starter",
   name: "Pippi",
-  look: {
-    species: "bunny",
-    color: palette.pink,
-    eyes: "sparkle",
-    mouth: "cat",
-    cheeks: true,
-    accessory: "bow",
-    pattern: "none",
-  } satisfies CritterLook as CritterLook,
+  look: { species: "bunny", color: palette.pink, eyes: "sparkle", mouth: "cat", cheeks: true, accessory: "bow", pattern: "none" },
+  source: "made",
+  born: 0,
 };
 
 // --- Layout (design units, 1024 × 768)
@@ -193,13 +185,7 @@ front.addChild(tubFront, paws, duck, plate);
 
 // --- The critter
 
-interface Owned {
-  id: string;
-  name: string;
-  look: CritterLook;
-}
-
-let critters: Owned[] = [];
+let critters: OwnedCritter[] = [];
 let index = 0;
 let critter: CritterSprite;
 /** Things on the fur, in art pixels; lives in the critter's overlay so it breathes and hops along. */
@@ -228,11 +214,8 @@ let touched = false;
 window.addEventListener("pointerdown", () => (touched = true), { once: true });
 
 function loadCritters() {
-  const list = getCollection().filter((c) => c && c.look);
-  critters = list.length ? list : [STARTER];
   // A critter sent from another game (e.g. the Doll House tub) wins over the last one used here.
-  const wanted = critterParam() ?? load<string | null>("critter-spa:last", null);
-  index = Math.max(0, critters.findIndex((c) => c.id === wanted));
+  ({ critters, index } = pickCritter({ starter: STARTER, remember: "critter-spa" }));
 }
 
 /** Design point → art-pixel coordinates relative to the critter's centre. */
@@ -268,7 +251,7 @@ function clampToHead(l: Point, k = 0.9): Point {
 
 function setupCritter() {
   const c = critters[index];
-  save("critter-spa:last", c.id);
+  rememberCritter("critter-spa", c);
   if (critter) {
     critter.overlay.removeChild(onFur);
     critter.destroy({ children: true });

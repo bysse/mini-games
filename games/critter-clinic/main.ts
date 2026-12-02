@@ -2,12 +2,13 @@ import "@shared/base.css";
 import { Container, Graphics, Point, Rectangle, Sprite, Texture } from "pixi.js";
 import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
-import { getCollection, updateCritter, type OwnedCritter } from "@shared/collection";
+import { updateCritter, type OwnedCritter } from "@shared/collection";
 import { CritterSprite } from "@shared/critter-sprite";
 import { draggable } from "@shared/drag";
 import { confettiRain, floatHearts, sparkleBurst } from "@shared/effects";
 import { common, strings } from "@shared/i18n";
-import { backHref, critterParam } from "@shared/nav";
+import { backHref } from "@shared/nav";
+import { pickCritter } from "@shared/pick-critter";
 import { tellHouse } from "@shared/news";
 import { artTexture } from "@shared/pixel";
 import type { PixelArt } from "@shared/pixel-draw";
@@ -134,12 +135,9 @@ back.addChild(sign, bed);
 
 // --- The patient
 
-const collection = getCollection().filter((c) => c && c.look);
-const critters = collection.length ? collection : [STARTER];
 // The Doll House sends the critter that feels poorly; from the overview, anyone may be.
-const wanted = critterParam();
-const sent = critters.find((c) => c.id === wanted);
-const patient = sent ?? critters[Math.floor(Math.random() * critters.length)];
+const picked = pickCritter({ starter: STARTER, otherwise: "random" });
+const patient = picked.critters[picked.index];
 
 const critter = new CritterSprite(patient.look, PX);
 critter.position.set(CX, CY);

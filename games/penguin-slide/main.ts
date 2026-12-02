@@ -2,16 +2,15 @@ import "@shared/base.css";
 import { Container, FederatedPointerEvent, Graphics, Sprite, type Texture, Ticker, TilingSprite } from "pixi.js";
 import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
-import { getCollection, type OwnedCritter } from "@shared/collection";
+import type { OwnedCritter } from "@shared/collection";
 import type { CritterLook } from "@shared/critter";
 import { CritterSprite, critterTexture } from "@shared/critter-sprite";
 import { confettiRain, floatHearts, sparkleBurst } from "@shared/effects";
 import { strings } from "@shared/i18n";
-import { critterParam } from "@shared/nav";
+import { pickCritter, rememberCritter } from "@shared/pick-critter";
 import { artTexture } from "@shared/pixel";
 import { pick, rand, shuffle } from "@shared/random";
 import { tone } from "@shared/sound";
-import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { IconButton, label } from "@shared/ui";
@@ -84,11 +83,9 @@ const STARTER: OwnedCritter = {
   source: "made",
   born: 0,
 };
-const penguins = getCollection().filter((c) => c?.look?.species === "penguin");
-const critters = penguins.length ? penguins : [STARTER];
-const LAST_KEY = `${GAME_ID}:last`;
-const wanted = critterParam() ?? load<string | null>(LAST_KEY, null);
-let index = Math.max(0, critters.findIndex((c) => c.id === wanted));
+const picked = pickCritter({ starter: STARTER, only: (c) => c.look.species === "penguin", remember: GAME_ID });
+const critters = picked.critters;
+let index = picked.index;
 const who = () => critters[index];
 
 // --- The penguin: its critter head with a round body, flippers out, behind it.
@@ -554,7 +551,7 @@ function startSlide() {
 function switchCritter() {
   if (state === "splash") return;
   index = (index + 1) % critters.length;
-  save(LAST_KEY, who().id);
+  rememberCritter(GAME_ID, who());
   const next = new Slider(who().look);
   next.position.copyFrom(slider.position);
   next.swim(slider.swimming);
@@ -638,7 +635,7 @@ function drawTrail() {
 
 // --- Start
 
-save(LAST_KEY, who().id);
+rememberCritter(GAME_ID, who());
 startSlide();
 chirp(who().look, who().name);
 

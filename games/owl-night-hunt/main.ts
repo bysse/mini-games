@@ -2,17 +2,16 @@ import "@shared/base.css";
 import { Container, FederatedPointerEvent, Graphics, RenderTexture, Sprite, Texture, type Ticker } from "pixi.js";
 import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
-import { getCollection, type OwnedCritter } from "@shared/collection";
+import type { OwnedCritter } from "@shared/collection";
 import { CritterSprite, critterTexture } from "@shared/critter-sprite";
 import { confettiRain, floatHearts, sparkleBurst } from "@shared/effects";
 import { strings } from "@shared/i18n";
 import { playMusic } from "@shared/music";
-import { critterParam } from "@shared/nav";
+import { pickCritter, rememberCritter } from "@shared/pick-critter";
 import { artTexture } from "@shared/pixel";
 import type { PixelArt } from "@shared/pixel-draw";
 import { pick, rand, shuffle } from "@shared/random";
 import { tone } from "@shared/sound";
-import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { IconButton, panel } from "@shared/ui";
@@ -89,12 +88,10 @@ const STARTER: OwnedCritter = {
   source: "made",
   born: 0,
 };
-const isOwl = (c: OwnedCritter) => c?.look?.species === "owl";
-const owls = getCollection().filter(isOwl);
-const critters = owls.length ? owls : [STARTER];
-const LAST_KEY = `${GAME_ID}:last`;
-const wanted = critterParam() ?? load<string | null>(LAST_KEY, null);
-let index = Math.max(0, critters.findIndex((c) => c.id === wanted));
+const isOwl = (c: OwnedCritter) => c.look.species === "owl";
+const picked = pickCritter({ starter: STARTER, only: isOwl, remember: GAME_ID });
+const critters = picked.critters;
+let index = picked.index;
 const who = () => critters[index];
 
 // --- The night: a texture at art-pixel size, dark everywhere except where light sprites erase it.
@@ -712,7 +709,7 @@ function newRound() {
 
 function switchOwl() {
   index = (index + 1) % critters.length;
-  save(LAST_KEY, who().id);
+  rememberCritter(GAME_ID, who());
   const next = new CritterSprite(who().look, C);
   next.position.copyFrom(owl.position);
   owlLayer.addChild(next);
@@ -756,7 +753,7 @@ window.addEventListener("pointercancel", () => (down = false));
 
 // --- Start
 
-save(LAST_KEY, who().id);
+rememberCritter(GAME_ID, who());
 buildGarden();
 placeItems();
 layout();

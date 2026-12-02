@@ -3,11 +3,11 @@ import { Container, Graphics, Rectangle, Sprite, type Texture, Ticker } from "pi
 import { createGame } from "@shared/app";
 import { addToBasket, countKinds, readBasket } from "@shared/basket";
 import { addBackButton } from "@shared/chrome";
-import { getCollection, type OwnedCritter } from "@shared/collection";
+import type { OwnedCritter } from "@shared/collection";
 import { CritterSprite } from "@shared/critter-sprite";
 import { floatHearts, pixelBurst, sparkleBurst } from "@shared/effects";
 import { strings } from "@shared/i18n";
-import { critterParam } from "@shared/nav";
+import { pickCritter, rememberCritter } from "@shared/pick-critter";
 import { artTexture } from "@shared/pixel";
 import { rand } from "@shared/random";
 import { tone } from "@shared/sound";
@@ -98,11 +98,9 @@ const STARTER: OwnedCritter = {
   source: "made",
   born: 0,
 };
-const owned = getCollection().filter((c) => c && c.look);
-const LAST_KEY = `${GAME_ID}:last`;
-const wanted = critterParam() ?? load<string | null>(LAST_KEY, null);
-const helperOwned = owned.find((c) => c.id === wanted) ?? owned[0] ?? STARTER;
-save(LAST_KEY, helperOwned.id);
+const picked = pickCritter({ starter: STARTER, remember: GAME_ID });
+const helperOwned = picked.critters[picked.index];
+rememberCritter(GAME_ID, helperOwned);
 const helper = new CritterSprite(helperOwned.look, 3);
 helperLayer.addChild(helper);
 let helperBusy = false;

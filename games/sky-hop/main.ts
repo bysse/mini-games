@@ -2,17 +2,16 @@ import "@shared/base.css";
 import { Container, FederatedPointerEvent, Graphics, Sprite, type Texture, Ticker, TilingSprite } from "pixi.js";
 import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
-import { getCollection, type OwnedCritter } from "@shared/collection";
+import type { OwnedCritter } from "@shared/collection";
 import { hasWings, type CritterLook } from "@shared/critter";
 import { CritterSprite, critterTexture } from "@shared/critter-sprite";
 import { confettiRain, floatHearts, sparkleBurst } from "@shared/effects";
 import { strings } from "@shared/i18n";
-import { critterParam } from "@shared/nav";
+import { pickCritter, rememberCritter } from "@shared/pick-critter";
 import { artTexture } from "@shared/pixel";
 import { light } from "@shared/pixel-draw";
 import { pick, rand, shuffle } from "@shared/random";
 import { tone } from "@shared/sound";
-import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { IconButton, label } from "@shared/ui";
@@ -82,11 +81,9 @@ const STARTER: OwnedCritter = {
   source: "made",
   born: 0,
 };
-const winged = getCollection().filter((c) => c?.look && hasWings(c.look));
-const critters = winged.length ? winged : [STARTER];
-const LAST_KEY = `${GAME_ID}:last`;
-const wanted = critterParam() ?? load<string | null>(LAST_KEY, null);
-let index = Math.max(0, critters.findIndex((c) => c.id === wanted));
+const picked = pickCritter({ starter: STARTER, only: (c) => hasWings(c.look), remember: GAME_ID });
+const critters = picked.critters;
+let index = picked.index;
 const who = () => critters[index];
 
 // --- The flyer: the critter with a flapping wing on each side, behind it.
@@ -593,7 +590,7 @@ function startFlight() {
 function switchCritter() {
   if (state === "landing") return;
   index = (index + 1) % critters.length;
-  save(LAST_KEY, who().id);
+  rememberCritter(GAME_ID, who());
   const next = new Flyer(who().look);
   next.position.copyFrom(flyer.position);
   next.folded = flyer.folded;
@@ -628,7 +625,7 @@ window.addEventListener("keydown", (e) => {
 
 // --- Start
 
-save(LAST_KEY, who().id);
+rememberCritter(GAME_ID, who());
 startFlight();
 chirp(who().look, who().name);
 

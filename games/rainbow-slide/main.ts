@@ -2,16 +2,15 @@ import "@shared/base.css";
 import { Container, FederatedPointerEvent, Graphics, Sprite, type Texture, Ticker, TilingSprite } from "pixi.js";
 import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
-import { getCollection, type OwnedCritter } from "@shared/collection";
+import type { OwnedCritter } from "@shared/collection";
 import { CritterSprite, critterTexture } from "@shared/critter-sprite";
 import { confettiRain, floatHearts, sparkleBurst, sparkleTexture } from "@shared/effects";
 import { strings } from "@shared/i18n";
-import { critterParam } from "@shared/nav";
+import { pickCritter, rememberCritter } from "@shared/pick-critter";
 import { artTexture } from "@shared/pixel";
 import { light } from "@shared/pixel-draw";
 import { pick, rand } from "@shared/random";
 import { tone } from "@shared/sound";
-import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { IconButton } from "@shared/ui";
@@ -64,11 +63,9 @@ const STARTER: OwnedCritter = {
   source: "made",
   born: 0,
 };
-const unicorns = getCollection().filter((c) => c?.look?.species === "unicorn");
-const critters = unicorns.length ? unicorns : [STARTER];
-const LAST_KEY = `${GAME_ID}:last`;
-const wanted = critterParam() ?? load<string | null>(LAST_KEY, null);
-let index = Math.max(0, critters.findIndex((c) => c.id === wanted));
+const picked = pickCritter({ starter: STARTER, only: (c) => c.look.species === "unicorn", remember: GAME_ID });
+const critters = picked.critters;
+let index = picked.index;
 const who = () => critters[index];
 
 const rider = new Container();
@@ -527,7 +524,7 @@ function party() {
 function switchCritter() {
   if (state !== "idle") return;
   index = (index + 1) % critters.length;
-  save(LAST_KEY, who().id);
+  rememberCritter(GAME_ID, who());
   const next = new CritterSprite(who().look, C);
   rider.addChild(next);
   unicorn.destroy({ children: true });
@@ -569,7 +566,7 @@ window.addEventListener("pointercancel", (e) => {
 // --- Start
 
 game.onResize(() => layout());
-save(LAST_KEY, who().id);
+rememberCritter(GAME_ID, who());
 newStars();
 chirp(who().look, who().name);
 

@@ -2,18 +2,17 @@ import "@shared/base.css";
 import { Container, Graphics, Rectangle, Sprite, type Texture, Ticker, TilingSprite } from "pixi.js";
 import { createGame } from "@shared/app";
 import { addBackButton } from "@shared/chrome";
-import { getCollection, type OwnedCritter } from "@shared/collection";
+import type { OwnedCritter } from "@shared/collection";
 import { CritterSprite, critterTexture } from "@shared/critter-sprite";
 import { confettiRain, floatHearts, pixelBurst, sparkleBurst } from "@shared/effects";
 import { strings } from "@shared/i18n";
 import { playMusic, stopMusic } from "@shared/music";
-import { critterParam } from "@shared/nav";
+import { pickCritter, rememberCritter } from "@shared/pick-critter";
 import { artTexture } from "@shared/pixel";
 import type { PixelArt } from "@shared/pixel-draw";
 import { pick, rand } from "@shared/random";
 import { season } from "@shared/season";
 import { tone } from "@shared/sound";
-import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
 import { IconButton, label } from "@shared/ui";
@@ -120,11 +119,9 @@ const STARTER: OwnedCritter = {
   source: "made",
   born: 0,
 };
-const owned = getCollection().filter((c) => c && c.look);
-const critters = owned.length ? owned : [STARTER];
-const LAST_KEY = `${GAME_ID}:last`;
-const wanted = critterParam() ?? load<string | null>(LAST_KEY, null);
-let index = Math.max(0, critters.findIndex((c) => c.id === wanted));
+const picked = pickCritter({ starter: STARTER, remember: GAME_ID });
+const critters = picked.critters;
+let index = picked.index;
 const who = () => critters[index];
 
 let critter = new CritterSprite(who().look, CRITTER_PX);
@@ -563,7 +560,7 @@ function layoutUi() {
 function switchCritter() {
   if (phase === "run") return;
   index = (index + 1) % critters.length;
-  save(LAST_KEY, who().id);
+  rememberCritter(GAME_ID, who());
   const next = new CritterSprite(who().look, CRITTER_PX);
   runnerLayer.addChild(next);
   critter.destroy();
@@ -735,7 +732,7 @@ function step(dt: number) {
   if (phase === "done" && house && Math.random() < dt * 1.2) sparkleBurst(fx, house.x + rand(-100, 100), rand(-220, -60), { count: 1, dist: 10, scale: 3 });
 }
 
-save(LAST_KEY, who().id);
+rememberCritter(GAME_ID, who());
 game.onResize(() => layout());
 resetRun();
 
