@@ -17,10 +17,83 @@ import { zoomTo } from "./zoom";
 import type { Critter } from "./critters";
 
 // --- Wishes: every little while a critter dreams of something (a bath, a nap,
-// cake, the slide, music). Tapping the bubble shows where; doing it makes the
-// critter extra happy. Wishes fade quietly if nobody notices: never sad, never a chore.
+// cake, the slide, music, a trip, feeling poorly). Tapping the bubble shows
+// where; doing it makes the critter extra happy. Wishes fade quietly if nobody
+// notices: never sad, never a chore.
+//
+// Each kind of wish is one entry in `wishKinds`: its bubble icon, how likely a
+// critter is to dream of it, and how it comes true (a thing in the house to
+// use, or a button to another game). A new wish is one more entry there, plus
+// a grantWish(c, kind) call wherever it gets done.
 
-export type WishKind = "bath" | "sleep" | "eat" | "slide" | "dance" | "vacation" | "sick";
+/** How a wish comes true. */
+type WishGrant =
+  /** Use a piece of furniture: the room is wherever that thing is now. */
+  | { room: () => number; thing: () => Sprite }
+  /**
+   * Play another game: a button over the critter opens it. `first` may show
+   * something else instead, returning true when it did.
+   */
+  | { game: string; icon: () => Texture; first?: (c: Critter) => boolean };
+
+/**
+ * How likely a critter dreams of a wish. `chance` wishes are rolled first, in
+ * registry order, each taking over that often; otherwise one of the `weight`
+ * wishes is picked in proportion to its weight. 0 means never.
+ */
+type WishOdds = { chance: (c: Critter) => number } | { weight: (c: Critter) => number };
+
+interface WishDef {
+  /** The bubble's icon: a new texture each time, freed with the wish. */
+  icon: () => Texture;
+  odds: WishOdds;
+  grant: WishGrant;
+}
+
+/** Chance that a wish is feeling poorly instead. */
+const SICK_CHANCE = 0.2;
+/** A critter made better in the clinic stays well this long. */
+const WELL_FOR = 60 * 60 * 1000;
+const everyday: WishOdds = { weight: () => 1 };
+
+/** Ids of the critters a crowded house would like to send on a trip. */
+function travelling(): Set<string> {
+  return new Set(wantsVacations() ? vacationCandidates().map((o) => o.id) : []);
+}
+
+export const wishKinds = {
+  // Nobody already in the tub dreams of a bath.
+  bath: {
+    icon: () => tex(drawWishIcon("bath")),
+    odds: { weight: (c) => (c.place.spot === "tub" ? 0 : 1) },
+    grant: { room: () => 5, thing: () => tubFront },
+  },
+  sleep: { icon: () => tex(drawWishIcon("sleep")), odds: everyday, grant: { room: () => roomOf(bed), thing: () => bed } },
+  // A cake from the Bakery on the table shows, shrunk, in the bubble.
+  eat: { icon: () => tex(tableCakeIcon(16, 14) ?? drawCake()), odds: everyday, grant: { room: () => roomOf(table), thing: () => cake } },
+  slide: { icon: () => tex(drawWishIcon("slide")), odds: everyday, grant: { room: () => 4, thing: () => slide } },
+  dance: { icon: () => tex(drawWishIcon("dance")), odds: everyday, grant: { room: () => roomOf(radio), thing: () => radio } },
+  // Only when the house is crowded, and then always: pick who else comes
+  // along, then pack the suitcase in Pack & Go. With nobody else allowed to
+  // go, the suitcase button goes straight there.
+  vacation: {
+    icon: () => tex(drawWishIcon("vacation")),
+    odds: { chance: (c) => (travelling().has(c.owned.id) ? 1 : 0) },
+    grant: { game: "pack-and-go", icon: () => tex(drawPackIcon()), first: showTripPicker },
+  },
+  // Feeling poorly: a doctor's bag opens Critter Clinic. Not again for a
+  // while after being made better there.
+  sick: {
+    icon: () => tex(drawWishIcon("sick")),
+    odds: { chance: (c) => (!c.owned.healed || Date.now() - c.owned.healed > WELL_FOR ? SICK_CHANCE : 0) },
+    grant: { game: "critter-clinic", icon: () => tex(drawClinicIcon()) },
+  },
+} satisfies Record<string, WishDef>;
+
+export type WishKind = keyof typeof wishKinds;
+const kinds = Object.keys(wishKinds) as WishKind[];
+const def = (kind: WishKind): WishDef => wishKinds[kind];
+
 export interface Wish {
   c: Critter;
   kind: WishKind;
@@ -34,45 +107,41 @@ export const WISH_GAP = 10;
 /** How long a wish waits before drifting away. */
 export const WISH_LIFE = 40;
 export const thoughtTex = tex(drawThought());
-/** Where each wish comes true: the room is wherever that piece of furniture is now. */
-export const wishTargets: Record<WishKind, { room: () => number; thing: () => Sprite; icon: () => Texture }> = {
-  bath: { room: () => 5, thing: () => tubFront, icon: () => tex(drawWishIcon("bath")) },
-  sleep: { room: () => roomOf(bed), thing: () => bed, icon: () => tex(drawWishIcon("sleep")) },
-  // A cake from the Bakery on the table shows, shrunk, in the bubble.
-  eat: { room: () => roomOf(table), thing: () => cake, icon: () => tex(tableCakeIcon(16, 14) ?? drawCake()) },
-  slide: { room: () => 4, thing: () => slide, icon: () => tex(drawWishIcon("slide")) },
-  dance: { room: () => roomOf(radio), thing: () => radio, icon: () => tex(drawWishIcon("dance")) },
-  // Only when the house is crowded: granted by packing the suitcase in Pack & Go.
-  vacation: { room: () => -1, thing: () => bed, icon: () => tex(drawWishIcon("vacation")) },
-  // Feeling poorly: made better in Critter Clinic.
-  sick: { room: () => -1, thing: () => bed, icon: () => tex(drawWishIcon("sick")) },
-};
-/** Chance that an ordinary wish is feeling poorly instead. */
-const SICK_CHANCE = 0.2;
-/** A critter made better in the clinic stays well this long. */
-const WELL_FOR = 60 * 60 * 1000;
 export let wish: Wish | null = null;
 export let wishTimer = 10; // seconds into a visit before the first wish: soon, kids are impatient
+
+/** What this critter dreams of: a chance wish if one comes up, else an everyday one. */
+function pickKind(c: Critter): WishKind | undefined {
+  for (const k of kinds) {
+    const odds = def(k).odds;
+    if (!("chance" in odds)) continue;
+    const p = odds.chance(c);
+    if (p >= 1 || (p > 0 && Math.random() < p)) return k;
+  }
+  const weighted = kinds.flatMap((k) => {
+    const odds = def(k).odds;
+    const w = "weight" in odds ? odds.weight(c) : 0;
+    return w > 0 ? [{ k, w }] : [];
+  });
+  return weighted.length ? weightedPick(weighted, (e) => e.w).k : undefined;
+}
 
 export function makeWish(forced?: { c?: Critter; kind?: WishKind }): boolean {
   endWish(false);
   const awake = critters.filter((c) => !c.sleeping && !dragging(c) && !c.walk && !c.idle);
   // A crowded house makes the oldest critters dream of a trip, so there's room
   // for new friends; common ones more often than rare ones.
-  const going = new Set(wantsVacations() ? vacationCandidates().map((o) => o.id) : []);
+  const going = travelling();
   const travellers = awake.filter((k) => going.has(k.owned.id));
   const c = forced?.c ?? (travellers.length ? weightedPick(travellers, (k) => vacationWeight(k.owned.look)) : awake[Math.floor(Math.random() * awake.length)]);
   if (!c) return false;
-  const kinds = (Object.keys(wishTargets) as WishKind[]).filter((k) => k !== "vacation" && k !== "sick" && !(k === "bath" && c.place.spot === "tub"));
-  const canBeSick = !c.owned.healed || Date.now() - c.owned.healed > WELL_FOR;
-  const kind =
-    forced?.kind ??
-    (going.has(c.owned.id) ? "vacation" : canBeSick && Math.random() < SICK_CHANCE ? "sick" : kinds[Math.floor(Math.random() * kinds.length)]);
+  const kind = forced?.kind ?? pickKind(c);
+  if (!kind) return false;
 
   const bubble = new Container();
   const cloud = new Sprite(thoughtTex);
   cloud.anchor.set(0, 1);
-  const icon = new Sprite(wishTargets[kind].icon());
+  const icon = new Sprite(def(kind).icon());
   icon.anchor.set(0.5);
   // Icons are drawn at the bubble's own pixel size.
   icon.position.set(THOUGHT_CENTER[0], THOUGHT_CENTER[1] - thoughtTex.height);
@@ -91,32 +160,21 @@ export function makeWish(forced?: { c?: Critter; kind?: WishKind }): boolean {
 
 /**
  * Show where the wish comes true and wiggle the thing to use. If the critter
- * is elsewhere, show the whole house so it can be carried there.
+ * is elsewhere, show the whole house so it can be carried there. A wish that
+ * comes true in another game shows a button to it over the critter instead.
  */
 export function showWishPlace(kind: WishKind) {
-  if (kind === "vacation") {
-    // Pick who else comes along, then off to Pack & Go. With nobody else
-    // allowed to go, a suitcase button over the critter goes straight there.
+  const t = def(kind).grant;
+  if ("game" in t) {
     const c = wish!.c;
-    if (showTripPicker(c)) return;
+    if (t.first?.(c)) return;
     showPortal(c.sprite.x, c.sprite.y - 30 * C, {
-      icon: tex(drawPackIcon()),
+      icon: t.icon(),
       iconScale: 2.4,
-      href: gameHref("pack-and-go", { ...from, critter: c.owned.id }),
+      href: gameHref(t.game, { ...from, critter: c.owned.id }),
     });
     return;
   }
-  if (kind === "sick") {
-    // A doctor's bag over the critter opens Critter Clinic.
-    const c = wish!.c;
-    showPortal(c.sprite.x, c.sprite.y - 30 * C, {
-      icon: tex(drawClinicIcon()),
-      iconScale: 2.4,
-      href: gameHref("critter-clinic", { ...from, critter: c.owned.id }),
-    });
-    return;
-  }
-  const t = wishTargets[kind];
   const room = t.room();
   const here = wish?.c.place.room === room;
   if (state.zoomRoom !== null && !(here && state.zoomRoom === room)) zoomTo(here ? room : null);
