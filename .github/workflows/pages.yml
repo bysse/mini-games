@@ -36,6 +36,13 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
+      # Every page loads cleanly and the Doll House trips still work; a failure
+      # stops the deploy. Uses the runner's preinstalled Google Chrome.
+      - name: Smoke tests
+        run: node tests/smoke.mjs
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
       # vite.config.ts uses a relative base, so the build works under /mini-games/.
       - name: Build
         run: npx vite build

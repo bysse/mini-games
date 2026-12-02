@@ -11,6 +11,10 @@ just preview   # build, then serve dist/ on the network
 just           # list all recipes
 ```
 
+### Tests
+
+`just test` (or `npm test`) runs browser smoke tests: it starts the Vite dev server, opens every page in headless Chrome and fails on any page or console error, then walks a Doll House trip (sick wish → doctor's bag → Critter Clinic → back). It uses the system Chrome at `/usr/bin/google-chrome`; set `CHROME_PATH` to use another. `node tests/smoke.mjs doll` runs only the tests whose name contains "doll". The Pages workflow runs the same tests before deploying, so a failure stops the deploy.
+
 ### Resetting progress
 
 The small gear in the overview's top-right corner opens a panel for grown-ups. Each game with saved progress (Way Home level, Café orders, Pack & Go trips, Garden, best scores) has a reset button that must be held for 2 s; "start over" (held 3 s) erases everything, critters and postcards included, except the language. What each game saves is listed in `src/shared/progress.ts`; add new games there.

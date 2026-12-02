@@ -18,6 +18,10 @@ check: _deps
 build: check
     npx vite build
 
+# Browser smoke tests on the dev server, with the system Chrome (or $CHROME_PATH)
+test: _deps
+    node tests/smoke.mjs
+
 # Serve the built site on the local network
 preview: build
     npx vite preview --host
