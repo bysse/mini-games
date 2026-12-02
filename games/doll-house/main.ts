@@ -27,7 +27,7 @@ import { toast } from "@shared/ui";
 import { roomDesign, THOUGHT_CENTER } from "./art";
 import { app, critters, state, text, ui, world } from "./scene";
 import { ball, bathLamp, bed, bedLamp, cake, drawLighting, fridge, gate, items, kitchenLamp, livingLamp, nestEgg, nightLight, patch, plant, playLamp, radio, slide, sofa, stove, table, tickEgg, toyBox, tubBack, vanity } from "./furniture";
-import { nestPortal, tickPortal } from "./portals";
+import { nestPortal, portal, portalTime, tickPortal } from "./portals";
 import { updateZoomUi, zoomTo } from "./zoom";
 import { makeWish, thoughtTex, tickWish, wish } from "./wishes";
 import { tripPickerState } from "./trip";
@@ -156,6 +156,13 @@ if (import.meta.env.DEV) {
       if (!wish) return null;
       const b = wish.bubble;
       return { id: wish.c.owned.id, kind: wish.kind, ...screen(b.x + THOUGHT_CENTER[0] * b.scale.x, b.y + (THOUGHT_CENTER[1] - thoughtTex.height) * b.scale.y) };
+    },
+    /** The open portal's main button on screen (null when none, or while it is still growing in). */
+    get portal() {
+      const btn = portal?.children[0];
+      if (!btn || portalTime < 0.4) return null;
+      const g = btn.getGlobalPosition();
+      return { x: Math.round(g.x), y: Math.round(g.y) };
     },
   };
 }

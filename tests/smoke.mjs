@@ -143,15 +143,8 @@ test("doll house: a poorly critter visits Critter Clinic and comes home", async 
     assert(made, "dollHouse.wish refused to make a wish");
     await page.waitForFunction(() => window.dollHouse.wishing?.kind === "sick" && window.dollHouse.wishing.id === "pip");
 
-    // Tap the bubble: a doctor's bag appears over Pip. The Doll House has no hook
-    // for the bag, so read it from the portals module (Vite serves the same instance).
-    const portalAt = () =>
-      page.evaluate(async () => {
-        const m = await import("/games/doll-house/portals.ts");
-        if (!m.portal || m.portalTime < 0.4) return null;
-        const p = m.portal.getGlobalPosition();
-        return { x: Math.round(p.x), y: Math.round(p.y) };
-      });
+    // Tap the bubble: a doctor's bag appears over Pip.
+    const portalAt = () => page.evaluate(() => window.dollHouse.portal);
     let bag = null;
     for (let tries = 0; tries < 5 && !bag; tries++) {
       // The bubble grows in and follows Pip around, so tap where it is now.
