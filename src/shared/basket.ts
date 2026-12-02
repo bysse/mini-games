@@ -34,6 +34,17 @@ export function countKinds(b: Basket, kinds?: readonly PlantKind[]): number {
   return counts.reduce((n, v) => n + (v ?? 0), 0);
 }
 
+/** The foods a picnic is made of. */
+export const PICNIC_FOODS = ["carrot", "strawberry", "pumpkin"] as const satisfies readonly PlantKind[];
+
+/** How many foods the basket needs before there can be a picnic. */
+export const PICNIC_MIN = 3;
+
+/** Whether there's enough food for a picnic (reads the basket fresh unless one is given). */
+export function picnicReady(b: Basket = readBasket()): boolean {
+  return countKinds(b, PICNIC_FOODS) >= PICNIC_MIN;
+}
+
 /** Put `n` of a kind in the basket. Returns the basket as it is now. */
 export function addToBasket(kind: PlantKind, n = 1): Basket {
   const b = readBasket();

@@ -5,7 +5,7 @@ import { param } from "@shared/nav";
 import { rand } from "@shared/random";
 import { tone } from "@shared/sound";
 import { chirp } from "@shared/voice";
-import { countKinds, readBasket, takeAllFromBasket, takeFromBasket } from "@shared/basket";
+import { PICNIC_FOODS, picnicReady, readBasket, takeAllFromBasket, takeFromBasket } from "@shared/basket";
 import { load, save } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
@@ -21,9 +21,7 @@ import type { Critter } from "./critters";
 
 // --- Picnic party: the garden harvest becomes a picnic on the lawn.
 
-export const FOODS = ["carrot", "strawberry", "pumpkin"] as const satisfies readonly PlantKind[];
 export const FLOWERS = ["tulip", "sunflower"] as const satisfies readonly PlantKind[];
-export const PARTY_MIN_FOOD = 3;
 
 export const partyBack = new Container(); // blanket and food, under the critters
 world.addChildAt(partyBack, world.getChildIndex(ground) + 1);
@@ -41,9 +39,9 @@ tappable(picnic, () => startParty());
 
 export function refreshPicnic() {
   const b = readBasket();
-  picnic.visible = !state.picnic && countKinds(b, FOODS) >= PARTY_MIN_FOOD;
+  picnic.visible = !state.picnic && picnicReady(b);
   peek.removeChildren().forEach((c) => c.destroy());
-  const kinds = [...FOODS, ...FLOWERS].filter((k) => (b[k] ?? 0) > 0).slice(0, 3);
+  const kinds = [...PICNIC_FOODS, ...FLOWERS].filter((k) => (b[k] ?? 0) > 0).slice(0, 3);
   kinds.forEach((k, i) => {
     const s = new Sprite(produceTex(k));
     s.anchor.set(0.5, 1);
@@ -99,7 +97,7 @@ export function partySpot(i: number, n: number): XY {
 
 export function startParty() {
   const basket = readBasket();
-  if (state.picnic || countKinds(basket, FOODS) < PARTY_MIN_FOOD) return;
+  if (state.picnic || !picnicReady(basket)) return;
   state.picnic = true;
   for (const c of critters) c.walk = null;
   endWish(false);
@@ -113,7 +111,7 @@ export function startParty() {
   blanket.position.set(PARTY_CX, BLANKET_Y);
   partyBack.addChild(blanket);
   partyBits = [blanket];
-  const foods = FOODS.flatMap((k) => Array<PlantKind>(basket[k] ?? 0).fill(k)).slice(0, 10);
+  const foods = PICNIC_FOODS.flatMap((k) => Array<PlantKind>(basket[k] ?? 0).fill(k)).slice(0, 10);
   const perRow = Math.ceil(foods.length / 2);
   partyFoods = foods.map((kind, i) => {
     const row = i < perRow ? 0 : 1;

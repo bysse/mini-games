@@ -1,7 +1,7 @@
 import "@shared/base.css";
 import { Container, Graphics, Rectangle, Sprite, type Texture, Ticker } from "pixi.js";
 import { createGame } from "@shared/app";
-import { addToBasket, countKinds, readBasket } from "@shared/basket";
+import { addToBasket, picnicReady, readBasket } from "@shared/basket";
 import { addBackButton } from "@shared/chrome";
 import type { OwnedCritter } from "@shared/collection";
 import { CritterSprite } from "@shared/critter-sprite";
@@ -195,10 +195,7 @@ const basketPile = new Container();
 ui.addChild(basketPile, basketSprite);
 
 // With enough food in the basket it becomes the way to the picnic in the Doll House.
-const PICNIC_FOODS: PlantKind[] = ["carrot", "strawberry", "pumpkin"];
-const PICNIC_MIN = 3;
-// The basket is read fresh each time: the picnic may have eaten some since this page loaded.
-const picnicReady = () => countKinds(readBasket(), PICNIC_FOODS) >= PICNIC_MIN;
+// picnicReady() reads the basket fresh each time: the picnic may have eaten some since this page loaded.
 function goPicnic() {
   tone({ freq: 660, slideTo: 1320, duration: 0.18, type: "square", volume: 0.07 });
   location.href = "../doll-house/?picnic=1";
