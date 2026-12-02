@@ -7,17 +7,28 @@ import { critterTexture } from "@shared/critter-sprite";
 import { heartTexture, pixelBurst } from "@shared/effects";
 import { pick, shuffle } from "@shared/random";
 import { tone } from "@shared/sound";
-import { getHighScore, submitScore } from "@shared/storage";
+import { artTexture } from "@shared/pixel";
+import { getHighScore, load, save, submitScore } from "@shared/storage";
 import { palette } from "@shared/theme";
 import { ease, tween } from "@shared/tween";
-import { label, messageCard, panel, toast } from "@shared/ui";
-import { critters, type Critter } from "./art";
+import { IconButton, label, messageCard, panel, toast } from "@shared/ui";
+import { critters, drawBoardIcon, type Critter } from "./art";
 
 const GAME_ID = "critter-match";
-const COLS = 4;
-const ROWS = 4;
+/** Card art size in design units; cards are scaled down to fit bigger boards. */
 const CARD = 150;
-const GAP = 18;
+/** Board sizes, picked on the title screen. Columns × rows in landscape; swapped in portrait. */
+const SIZES = [
+  { pairs: 8, cols: 4, rows: 4 },
+  { pairs: 12, cols: 6, rows: 4 },
+  { pairs: 18, cols: 6, rows: 6 },
+] as const;
+type Size = (typeof SIZES)[number];
+const SIZE_KEY = `${GAME_ID}:size`;
+const savedPairs = load<number>(SIZE_KEY, 8);
+let size: Size = SIZES.find((s) => s.pairs === savedPairs) ?? SIZES[0];
+/** Best moves are kept per size; 8 pairs keeps the original key (and the overview badge). */
+const scoreId = (s: Size) => (s.pairs === 8 ? GAME_ID : `${GAME_ID}-${s.pairs}`);
 const FLIP_MS = 110;
 const MISMATCH_MS = 750;
 
@@ -124,6 +135,9 @@ class Card {
   faceUp = false;
   matched = false;
 
+  /** The card's look, scaled to the board's card size; `view` itself flips and pops. */
+  private readonly body = new Container();
+
   constructor(readonly critter: Critter, onTap: (card: Card) => void) {
     const heart = new Sprite(heartTexture(palette.paper));
     heart.anchor.set(0.5);
@@ -134,11 +148,19 @@ class Card {
     this.back.addChild(panel(CARD, CARD, palette.pink), heart);
     this.front.addChild(panel(CARD, CARD, palette[critter.bg]), face);
     this.front.visible = false;
-    this.view.addChild(this.back, this.front);
+    this.body.addChild(this.back, this.front);
+    this.view.addChild(this.body);
     this.view.eventMode = "static";
     this.view.cursor = "pointer";
-    this.view.hitArea = new Rectangle(-CARD / 2, -CARD / 2, CARD + 6, CARD + 6);
     this.view.on("pointerdown", () => onTap(this));
+    this.resize(CARD);
+  }
+
+  /** Draw the card `px` design units wide. */
+  resize(px: number) {
+    const k = px / CARD;
+    this.body.scale.set(k);
+    this.view.hitArea = new Rectangle((-CARD / 2) * k, (-CARD / 2) * k, (CARD + 6) * k, (CARD + 6) * k);
   }
 
   async flip(up: boolean): Promise<void> {
@@ -161,7 +183,9 @@ class Card {
   /** Happy hop when matched. */
   async cheer(): Promise<void> {
     const y = this.view.y;
-    await tween(300, (t) => (this.view.y = y - Math.sin(t * Math.PI) * 24), ease.linear, this.view);
+    const h = 24 * this.body.scale.y;
+    await tween(300, (t) => (this.view.y = y - Math.sin(t * Math.PI) * h), ease.linear, this.view);
+    this.view.y = y;
   }
 }
 
@@ -185,25 +209,42 @@ function updateHud() {
   });
 }
 
+/** Lay the cards out as big as fits the visible screen, below the HUD. */
+function layout() {
+  if (!cards.length) return;
+  const v = game.view;
+  const portrait = v.height > v.width;
+  const cols = portrait ? size.rows : size.cols;
+  const rows = portrait ? size.cols : size.rows;
+  const top = v.y + 96; // clear of the moves counter and player badges
+  const availW = v.width - 32;
+  const availH = v.y + v.height - 16 - top;
+  // Cards with a gap of 12% of a card between them.
+  const card = Math.min(CARD, availW / (cols + (cols - 1) * 0.12), availH / (rows + (rows - 1) * 0.12));
+  const gap = card * 0.12;
+  const x0 = v.x + (v.width - (cols * card + (cols - 1) * gap)) / 2 + card / 2;
+  const y0 = top + (availH - (rows * card + (rows - 1) * gap)) / 2 + card / 2;
+  cards.forEach((c, i) => {
+    c.resize(card);
+    c.view.position.set(x0 + (i % cols) * (card + gap), y0 + Math.floor(i / cols) * (card + gap));
+  });
+}
+game.onResize(() => layout());
+
 function deal() {
   board.removeChildren().forEach((c) => c.destroy({ children: true }));
-  const deck = shuffle([...critters, ...critters]);
+  const set = critters.slice(0, size.pairs);
+  const deck = shuffle([...set, ...set]);
   cards = deck.map((c) => new Card(c, onTap));
-  const w = COLS * CARD + (COLS - 1) * GAP;
-  const h = ROWS * CARD + (ROWS - 1) * GAP;
-  const x0 = (game.width - w) / 2 + CARD / 2;
-  const y0 = (game.height - h) / 2 + CARD / 2 + 24;
+  layout();
   cards.forEach((card, i) => {
-    const col = i % COLS;
-    const row = Math.floor(i / COLS);
-    card.view.position.set(x0 + col * (CARD + GAP), y0 + row * (CARD + GAP));
     card.view.scale.set(0);
     board.addChild(card.view);
     setTimeout(() => {
       if (card.view.destroyed) return;
       void tween(220, (t) => card.view.scale.set(t), ease.outBack, card.view);
       tone({ freq: 300 + i * 25, duration: 0.05, type: "square", volume: 0.04 });
-    }, i * 40);
+    }, i * (size.pairs > 8 ? 20 : 40));
   });
 }
 
@@ -270,8 +311,8 @@ function win() {
   let title: string;
   let body: string;
   if (players === 1) {
-    const prev = getHighScore(GAME_ID);
-    const record = submitScore(GAME_ID, moves, { lowerIsBetter: true });
+    const prev = getHighScore(scoreId(size));
+    const record = submitScore(scoreId(size), moves, { lowerIsBetter: true });
     title = record ? common.newBest : text.yay;
     body = `${text.allFound}\n${text.moves} ${moves}\n${common.best} ${record ? moves : prev}`;
   } else {
@@ -294,6 +335,7 @@ function win() {
 
 function startGame(n: 1 | 2) {
   overlay.removeChildren().forEach((c) => c.destroy({ children: true }));
+  sizePicker.visible = false;
   players = n;
   first = null;
   busy = false;
@@ -308,6 +350,7 @@ function startGame(n: 1 | 2) {
 
 function showCard(title: string, body: string, actions: Parameters<typeof messageCard>[0]["actions"]) {
   overlay.removeChildren().forEach((c) => c.destroy({ children: true }));
+  sizePicker.visible = false;
   const card = messageCard({ title, body, actions, height: 460 });
   card.position.set(game.width / 2, game.height / 2);
   overlay.addChild(card);
@@ -317,6 +360,7 @@ function showCard(title: string, body: string, actions: Parameters<typeof messag
 function showTitle() {
   state = "title";
   board.removeChildren().forEach((c) => c.destroy({ children: true }));
+  cards = [];
   players = 1;
   updateHud();
   movesText.visible = false;
@@ -338,6 +382,45 @@ function showTitle() {
     { label: text.onePlayer, onTap: () => startGame(1) },
     { label: text.twoPlayers, onTap: () => startGame(2), color: palette.sky },
   ]);
+  sizePicker.visible = true;
 }
 
+// --- Board size picker: little boards under the title card, the chosen one lit.
+
+const sizePicker = new Container();
+const sizeButtons = SIZES.map((s, i) => {
+  const b = new IconButton(artTexture(drawBoardIcon(s.cols, s.rows)), () => pickSize(s), { size: 112, iconScale: s.rows > 4 ? 2.4 : 3 });
+  b.x = (i - 1) * 140;
+  sizePicker.addChild(b);
+  return b;
+});
+function pickSize(s: Size) {
+  if (s !== size) tone({ freq: 440 + s.pairs * 20, duration: 0.06, type: "square", volume: 0.06 });
+  size = s;
+  save(SIZE_KEY, s.pairs);
+  sizeButtons.forEach((b, i) => b.setSelected(SIZES[i] === s));
+}
+pickSize(size);
+overlay.parent!.addChild(sizePicker);
+game.onResize((v) => sizePicker.position.set(game.width / 2, Math.min(v.y + v.height - 76, game.height / 2 + 300)));
+
 showTitle();
+
+// Expose a little state for automated browser tests (dev server only).
+if (import.meta.env.DEV) {
+  (window as unknown as { match: unknown }).match = {
+    get state() {
+      return { state, pairs: size.pairs, moves, matched: cards.filter((c) => c.matched).length };
+    },
+    /** Each card's critter and screen position. */
+    cards: () =>
+      cards.map((c) => {
+        const g = c.view.getGlobalPosition();
+        return { name: c.critter.name, x: Math.round(g.x), y: Math.round(g.y), matched: c.matched };
+      }),
+    start: (pairs: number, players: 1 | 2 = 1) => {
+      pickSize(SIZES.find((s) => s.pairs === pairs) ?? SIZES[0]);
+      startGame(players);
+    },
+  };
+}

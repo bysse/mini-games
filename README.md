@@ -76,7 +76,7 @@ games/<id>/art.ts       pixel art for the game
 ## Games
 
 - **Bubble Pop** – tap the rising bubbles before they float away; 3 hearts.
-- **Critter Match** – flip cards to find 8 pairs of pixel critters; 1 player (fewest moves) or 2 players taking turns.
+- **Critter Match** – flip cards to find pairs of pixel critters on a board of 8, 12 or 18 pairs (picked with little board pictures under the title card, remembered); the cards size themselves to fit the screen. 1 player (fewest moves, best kept per board size) or 2 players taking turns.
 - **Egg Hatchery** – pick an egg, tap and rub it warm until it cracks; the critter that hatches joins your album. Eggs can give things Face Maker can't: about 1 in 4 hatches with a hatch-only colour (gold, midnight), pattern (rainbow, stars, hearts) or accessory (halo, wings, star clip), and about 1 in 20 eggs is golden or starry and holds a rare species (dragon, unicorn, penguin, owl). Shiny critters stay rare too. Each hatch leaves its nest resting: at most three eggs hatch in five minutes, and an empty nest's little clock fills up until a new egg pops in (`?eggs=free` turns the limit off). While a nest rests, drag one of your critters onto it to brood: it dozes there with little z's and hearts and the nest fills three times faster, and a tap sends it off again.
 - **Face Maker** – build a critter from parts with picture-only choices and save it to the collection. Hatch-only traits aren't offered, except a hatched critter's own while editing it.
 - **Critter Spa** – soap, shower, towel, brush and feed a critter from the collection.

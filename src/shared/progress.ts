@@ -80,10 +80,14 @@ export const PROGRESS: Progress[] = [
   },
   {
     id: "critter-match",
-    keys: ["critter-match:highscore"],
+    keys: ["critter-match:highscore", "critter-match-12:highscore", "critter-match-18:highscore", "critter-match:size"],
     summary: (l) => {
-      const n = num("critter-match:highscore");
-      return n ? say(l, `BEST ${n} MOVES`, `REKORD ${n} DRAG`) : null;
+      // Best moves for each board size played: 8, 12 and 18 pairs.
+      const best = ([8, 12, 18] as const)
+        .map((p) => [p, num(p === 8 ? "critter-match:highscore" : `critter-match-${p}:highscore`)] as const)
+        .filter(([, n]) => n)
+        .map(([p, n]) => say(l, `${p} PAIRS: ${n}`, `${p} PAR: ${n}`));
+      return best.length ? say(l, `BEST MOVES ${best.join(", ")}`, `REKORD DRAG ${best.join(", ")}`) : null;
     },
   },
 ];
