@@ -116,6 +116,13 @@ tappable(mailbox, () => {
   });
 });
 checkMail(false);
+// Coming back with the browser's back button may show a cached page: catch up
+// on cards opened or sent meanwhile (a card already open big stays as it is).
+window.addEventListener("pageshow", (e) => {
+  if (!e.persisted) return;
+  drawPostcards();
+  checkMail(false);
+});
 
 /** Check for new mail now and then; a raised flag wiggles to be noticed. */
 export function tickMail(dt: number) {

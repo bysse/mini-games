@@ -60,8 +60,11 @@ export function produceTex(k: PlantKind): Texture {
 
 // Flowers from past picnics stand in a vase on the kitchen table.
 export const VASE_KEY = `${GAME_ID}:vase`;
-export let vaseFlowers = load<string[]>(VASE_KEY, []);
-if (!Array.isArray(vaseFlowers)) vaseFlowers = [];
+function loadVase(): string[] {
+  const list = load<string[]>(VASE_KEY, []);
+  return Array.isArray(list) ? list : [];
+}
+export let vaseFlowers = loadVase();
 export const vase = place(tex(drawVase(vaseFlowers)), table.x + 34, table.y - 18 * F + 4, F);
 attach(tableItem, vase);
 export function refreshVase() {
@@ -255,6 +258,14 @@ if (param("picnic")) {
   setTimeout(() => startParty(), 700);
 }
 hooks.endParty = endParty;
+// Coming back with the browser's back button may show a cached page: show the
+// basket and vase as they are now. A picnic under way keeps its food as laid out.
+window.addEventListener("pageshow", (e) => {
+  if (!e.persisted) return;
+  vaseFlowers = loadVase();
+  refreshVase();
+  refreshPicnic();
+});
 
 export function tickPicnic(dt: number) {
   if (picnic.visible && Math.random() < dt * 0.8) sparkleBurst(fx, picnic.x + rand(-30, 30), picnic.y - rand(30, 70), { count: 1, dist: 10, scale: 2 });
